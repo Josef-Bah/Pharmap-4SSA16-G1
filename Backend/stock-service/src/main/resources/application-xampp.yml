@@ -1,0 +1,32 @@
+# Profil de développement local avec XAMPP (MySQL/MariaDB sur le port 3306), sans Docker.
+# Lancer :  ./mvnw spring-boot:run -Dspring-boot.run.profiles=xampp
+# Prérequis : démarrer MySQL dans le panneau de contrôle XAMPP (utilisateur root, sans mot de passe).
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/pharmap_stock?createDatabaseIfNotExist=true&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: ""
+  cloud:
+    config:
+      enabled: false   # pas de Config Server en local
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MariaDBDialect   # XAMPP fournit MariaDB (compatible MySQL)
+
+management:
+  health:
+    rabbit:
+      enabled: false   # pas de RabbitMQ en local : sa sonde ferait passer /health en DOWN
+
+eureka:
+  client:
+    enabled: false     # pas d'Eureka en local
+
+pharmap:
+  integration:
+    # Les services Pharmacy et Drug-Catalog des autres membres ne tournent pas forcément :
+    # on désactive la vérification pour développer stock-service seul.
+    validate-references: false
+  messaging:
+    enabled: false     # pas de RabbitMQ : les événements sont journalisés

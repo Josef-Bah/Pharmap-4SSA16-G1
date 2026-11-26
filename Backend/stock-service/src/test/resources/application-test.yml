@@ -1,0 +1,33 @@
+# Profil de test : utilise la configuration principale et remplace l'infrastructure par H2.
+spring:
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:stock;MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+management:
+  health:
+    rabbit:
+      enabled: false
+
+eureka:
+  client:
+    enabled: false
+
+pharmap:
+  stock:
+    hold-ttl-minutes: 125
+    default-low-stock-threshold: 5
+    max-retries: 15
+  messaging:
+    enabled: false
+  integration:
+    validate-references: false
+  scheduling:
+    enabled: false

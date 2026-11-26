@@ -42,6 +42,36 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 - Communication **synchrone** : OpenFeign + Resilience4j (circuit breaker, fallback).
 - Communication **asynchrone** : RabbitMQ (exchange `pharmap.events`).
 
+## Captures Eureka
+
+Les deux tableaux confirment la réplication des deux nœuds Eureka et des deux instances Stock Service (`8083` et `8087`).
+
+### Eureka sur le port 8761
+
+![Dashboard Eureka 8761](Documentation/Captures/eureka-8761.png)
+
+### Eureka sur le port 8762
+
+![Dashboard Eureka 8762](Documentation/Captures/eureka-8762.png)
+
+## Captures Actuator
+
+### Santé du service
+
+![Actuator health](Documentation/Captures/actuator-health.png)
+
+### Informations du service
+
+![Actuator info](Documentation/Captures/actuator-info.png)
+
+### Métriques disponibles
+
+![Actuator metrics](Documentation/Captures/actuator-metrics.png)
+
+### Requêtes HTTP
+
+![Actuator requêtes HTTP](Documentation/Captures/actuator-http-requests.png)
+
 ## 4. Structure du dépôt
 
 ```
@@ -50,6 +80,7 @@ Frontend/           application Angular
 Documentation/
   Presentation/     support de présentation
   Diagrams/         architecture, cas d'utilisation, données, séquences (Mermaid + SVG)
+  Captures/         captures des dashboards Eureka
   0X-*.md           dossier de conception
 docker-compose.yml  bases de données, RabbitMQ, Keycloak
 ```
@@ -66,6 +97,8 @@ docker-compose.yml  bases de données, RabbitMQ, Keycloak
 | [5. API REST](Documentation/05-api-rest.md) | endpoints |
 | [6. Architecture technique](Documentation/06-architecture.md) | stack, sécurité, ports |
 | [7. Organisation, planning, risques](Documentation/07-organisation-planning-risques.md) | |
+| [8. Partie individuelle](Documentation/08-conception-individuelle.md) | diagramme de classes, interactions, contrat d'API de chaque service |
+| [Script oral (1 min / étudiant)](Documentation/Presentation/Script_Oral_1min.md) | |
 
 ## 6. Lancer le projet en local
 
