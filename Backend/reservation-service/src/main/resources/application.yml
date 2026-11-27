@@ -12,6 +12,7 @@ spring:
     username: ${DB_USER:pharmap}
     password: ${DB_PASSWORD:pharmap}
   jpa:
+    database-platform: ${DB_DIALECT:org.hibernate.dialect.MySQLDialect}
     hibernate:
       ddl-auto: update
     open-in-view: false
