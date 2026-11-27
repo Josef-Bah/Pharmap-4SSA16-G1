@@ -2,6 +2,10 @@
 spring:
   application:
     name: reservation-service
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
   cloud:
     config:
       enabled: false

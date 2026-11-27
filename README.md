@@ -96,6 +96,11 @@ La dockerisation complète (un seul `docker compose up` pour tout) est prévue e
 
 Gestion de projet : **GitHub Projects** (Kanban). Workflow Git et conventions : [CONTRIBUTING.md](CONTRIBUTING.md). Planning et risques : [Documentation/07-organisation-planning-risques.md](Documentation/07-organisation-planning-risques.md).
 
+## 8. Captures de l'exercice
+
+Les captures Eureka, Actuator, Swagger et de la base MySQL/XAMPP sont disponibles dans [ScreenShots/](ScreenShots/).
+Leur index et l'état observé pendant les captures se trouvent dans [ScreenShots/README.md](ScreenShots/README.md).
+
 | Séance | Étape |
 |---|---|
 | S4 | Validation de la conception *(étape actuelle)* |

@@ -7,6 +7,9 @@
 | Port | `8085` |
 | Base de données | MySQL (`pharmap_reservation`) : port hôte 3311, conteneur `mysql-reservation` |
 | Swagger UI | http://localhost:8085/swagger-ui.html |
+| Eureka | http://localhost:8761 |
+| Actuator health | http://localhost:8085/actuator/health |
+| Actuator metrics | http://localhost:8085/actuator/metrics |
 
 ## Responsabilités
 - Créer une réservation après avoir vérifié médicament, ordonnance et stock.
@@ -15,6 +18,8 @@
 
 ## Entités
 - **Reservation** : id, patientKeycloakId, pharmacyId, drugId, quantity, prescriptionId (nullable), status (PENDING | ACCEPTED | PICKED_UP | CANCELLED | EXPIRED), createdAt, expiresAt
+- **ReservationStatusHistory** : historique de chaque changement d'état, avec ancien état, nouvel état, date et acteur
+- **ReservationStockHold** : suivi du blocage stock associé à la réservation, quantité, date de blocage et date de libération
 
 **Choix de la base :** Machine à états avec transactions et contraintes ; requêtes par patient, pharmacie et date d'expiration (job d'expiration).
 
