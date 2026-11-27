@@ -7,7 +7,7 @@ flowchart LR
     direction LR
     GW["API Gateway<br/>Spring Cloud Gateway :8080"]
     KC["Keycloak :8180<br/>rôles PATIENT / PHARMACIST / ADMIN"]
-    EU["Eureka :8761"]
+    EU["Eureka :8763 / :8764"]
     CFG["Config Server :8888"]
     MQ(["RabbitMQ :5672<br/>exchange pharmap.events"])
     subgraph SVC["Microservices Spring Boot"]

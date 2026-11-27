@@ -28,7 +28,8 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 | Composant | Technologie | Port |
 |---|---|---|
 | API Gateway | Spring Cloud Gateway | 8080 |
-| Eureka | Spring Cloud Netflix Eureka | 8761 |
+| Eureka (pair 1) | Spring Cloud Netflix Eureka | 8763 |
+| Eureka (pair 2) | Spring Cloud Netflix Eureka | 8764 |
 | Config Server | Spring Cloud Config | 8888 |
 | Keycloak | Keycloak 26 | 8180 |
 | RabbitMQ | RabbitMQ 3.13 | 5672 / 15672 |
@@ -78,7 +79,7 @@ docker compose up -d mysql-pharmacy rabbitmq     # exemple pour pharmacy-service
 docker compose up -d
 
 # 2. Infrastructure Spring Cloud (dans cet ordre, depuis l'IDE ou en ligne de commande)
-cd Backend/eureka-server && ./mvnw spring-boot:run     # http://localhost:8761
+cd Backend/eureka-server && ./mvnw spring-boot:run     # http://localhost:8763
 cd Backend/config-server && ./mvnw spring-boot:run     # http://localhost:8888
 cd Backend/api-gateway   && ./mvnw spring-boot:run     # http://localhost:8080
 
@@ -87,6 +88,32 @@ cd Backend/pharmacy-service && ./mvnw spring-boot:run # Swagger : http://localho
 ```
 
 Chaque microservice démarre **seul** : Eureka et le Config Server sont optionnels en développement. Les services dépendant d'autres services sont testés avec des *stubs* (voir [CONTRIBUTING.md](CONTRIBUTING.md)). Les tests (`./mvnw test`) n'ont besoin d'aucune infrastructure (H2 en mémoire).
+
+### Démonstration Eureka et captures `pharmacy-service`
+
+Depuis `Backend\eureka-server`, lancer chaque nœud dans son propre terminal PowerShell :
+
+```powershell
+$env:SERVER_PORT = "8763"
+$env:EUREKA_PEERS = "http://localhost:8764/eureka/"
+.\mvnw.cmd spring-boot:run
+```
+
+```powershell
+$env:SERVER_PORT = "8764"
+$env:EUREKA_PEERS = "http://localhost:8763/eureka/"
+.\mvnw.cmd spring-boot:run
+```
+
+Les captures suivantes montrent la validation locale de Manel : les deux registres et deux instances de `pharmacy-service` (`8081` et `8087`). Les autres microservices de l'équipe ne sont pas inclus dans cette capture.
+
+![Dashboard Eureka — deux instances de pharmacy-service](Documentation/Screenshots/eureka-dashboard.png)
+
+Endpoints Actuator de `pharmacy-service` :
+
+| Health | Info | Metrics |
+|---|---|---|
+| ![Actuator health](Documentation/Screenshots/actuator-health.png) | ![Actuator info](Documentation/Screenshots/actuator-info.png) | ![Actuator metrics](Documentation/Screenshots/actuator-metrics.png) |
 
 **Port déjà utilisé ?** Chaque service lit son port dans la variable `SERVER_PORT` (ex. Oracle XE occupe souvent le 8080) : `SERVER_PORT=8088 ./mvnw spring-boot:run`. Mettre à jour le port du front en conséquence.
 

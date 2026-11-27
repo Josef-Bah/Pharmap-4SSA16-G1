@@ -20,11 +20,18 @@ spring:
     port: 5672
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+    # Court délai : un broker injoignable ne doit pas bloquer une requête HTTP
+    connection-timeout: 3s
+
+pharmap:
+  seed:
+    # Jeu de données de démonstration (uniquement si la base est vide) ; SEED_DEMO_DATA=false pour le couper
+    enabled: ${SEED_DEMO_DATA:true}
 
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+      defaultZone: ${EUREKA_URL:http://localhost:8763/eureka/,http://localhost:8764/eureka/}
   instance:
     prefer-ip-address: true
 
@@ -32,7 +39,28 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+  health:
+    config:
+      # Le Config Server est optionnel : son absence ne doit pas dégrader le statut Eureka.
+      enabled: false
+    rabbit:
+      # La publication d'événements est « au mieux » : un broker absent ne rend pas le service indisponible
+      enabled: false
+
+info:
+  app:
+    name: pharmacy-service
+    description: Gestion des pharmacies, horaires d'ouverture et gardes
+    version: 0.0.1-SNAPSHOT
 
 springdoc:
   swagger-ui:

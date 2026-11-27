@@ -12,6 +12,32 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+    # Comme en production : un accès paresseux hors transaction doit échouer dans les tests aussi
+    open-in-view: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+  health:
+    config:
+      enabled: false
+info:
+  app:
+    name: pharmacy-service
+    description: Gestion des pharmacies, horaires d'ouverture et gardes
+    version: 0.0.1-SNAPSHOT
 eureka:
   client:
+    enabled: false
+pharmap:
+  seed:
     enabled: false

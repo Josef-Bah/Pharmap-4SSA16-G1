@@ -1,5 +1,5 @@
 server:
-  port: 8761
+  port: ${SERVER_PORT:8763}
 
 spring:
   application:
@@ -8,14 +8,16 @@ spring:
 eureka:
   instance:
     hostname: ${EUREKA_HOST:localhost}
+    instance-id: ${spring.application.name}:${server.port}
+    prefer-ip-address: true
   client:
-    register-with-eureka: false
-    fetch-registry: false
-  server:
-    enable-self-preservation: false
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_PEERS:http://localhost:8763/eureka/,http://localhost:8764/eureka/}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics

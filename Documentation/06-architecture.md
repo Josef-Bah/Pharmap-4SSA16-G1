@@ -44,7 +44,7 @@ Version Mermaid éditable : [`Diagrams/architecture.md`](Diagrams/architecture.m
 | prescription-service | 8084 |
 | reservation-service | 8085 |
 | notification-service | 8086 |
-| Eureka | 8761 |
+| Eureka (pair) | 8763 / 8764 |
 | Config Server | 8888 |
 | Keycloak | 8180 |
 | RabbitMQ | 5672 (console 15672) |
