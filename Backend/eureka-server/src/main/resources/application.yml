@@ -1,21 +1,73 @@
-server:
-  port: 8761
-
+# ─── Default / common settings ───────────────────────────────────────────────
 spring:
   application:
     name: eureka-server
 
-eureka:
-  instance:
-    hostname: ${EUREKA_HOST:localhost}
-  client:
-    register-with-eureka: false
-    fetch-registry: false
-  server:
-    enable-self-preservation: false
-
+# ─── Actuator ────────────────────────────────────────────────────────────────
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,env,beans,mappings,loggers
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+    os:
+      enabled: true
+
+info:
+  app:
+    name: Eureka Server
+    description: Pharmap Service Registry
+    version: 1.0.0
+
+---
+# ─── Instance 1 (default / no profile needed) ────────────────────────────────
+spring:
+  config:
+    activate:
+      on-profile: default
+
+server:
+  port: 8761
+
+eureka:
+  instance:
+    hostname: localhost
+  client:
+    register-with-eureka: true      # peer-aware: register with peer
+    fetch-registry: true
+    service-url:
+      # Points to the second Eureka instance as its peer
+      defaultZone: http://localhost:8762/eureka/
+  server:
+    enable-self-preservation: false
+    wait-time-in-ms-when-sync-empty: 0
+
+---
+# ─── Instance 2 (profile: eureka2) ───────────────────────────────────────────
+spring:
+  config:
+    activate:
+      on-profile: eureka2
+
+server:
+  port: 8762
+
+eureka:
+  instance:
+    hostname: localhost
+  client:
+    register-with-eureka: true      # peer-aware: register with peer
+    fetch-registry: true
+    service-url:
+      # Points to the first Eureka instance as its peer
+      defaultZone: http://localhost:8761/eureka/
+  server:
+    enable-self-preservation: false
+    wait-time-in-ms-when-sync-empty: 0

@@ -2,7 +2,9 @@
 
 > Trouvez et réservez vos médicaments dans les pharmacies proches de vous
 
-Projet du module **AWD (Applications Web Distribuées)** : application web en **architecture microservices** (Spring Boot, Spring Cloud, Keycloak, Docker). Année universitaire 2026-2027.
+Projet du module **AWD (Applications Web Distribuées)** : application web en **architecture microservices** (Spring Boot 3, Spring Cloud 2023, Keycloak, Docker). Année universitaire 2026-2027.
+
+---
 
 ## 1. Le sujet
 
@@ -10,30 +12,33 @@ En Tunisie, les pénuries de médicaments obligent les patients à faire le tour
 
 Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documentation/01-sujet-acteurs-fonctionnalites.md](Documentation/01-sujet-acteurs-fonctionnalites.md)
 
+---
+
 ## 2. L'équipe
 
-| Membre | Microservice | Base |
+| Membre | Microservice | Base de données |
 |---|---|---|
 | Manel Ouni | `pharmacy-service` | MySQL |
-| Youssef Bahdoudi | `drug-catalog-service` | MySQL |
+| **Youssef Bahdoudi** | **`drug-catalog-service` (MS2)** | **MySQL** |
 | Mohamed Rayen Souayah | `stock-service` | MySQL |
 | Mohamed Dhia Rached | `prescription-service` | MySQL |
 | Mehdi Ben Moussa | `reservation-service` | MySQL |
-| Groupe | `notification-service` (commun) | MongoDB |
+| Groupe | **`notification-service` (commun)** | **MongoDB** |
 
-## 3. Architecture
+---
 
-![Architecture](Documentation/Diagrams/architecture.svg)
+## 3. Architecture globale
 
-| Composant | Technologie | Port |
+| Composant | Technologie | Port(s) |
 |---|---|---|
 | API Gateway | Spring Cloud Gateway | 8080 |
-| Eureka | Spring Cloud Netflix Eureka | 8761 |
+| **Eureka Server (Instance 1)** | Spring Cloud Netflix Eureka (HA) | **8761** |
+| **Eureka Server (Instance 2)** | Spring Cloud Netflix Eureka (HA Peer) | **8762** |
 | Config Server | Spring Cloud Config | 8888 |
 | Keycloak | Keycloak 26 | 8180 |
 | RabbitMQ | RabbitMQ 3.13 | 5672 / 15672 |
 | pharmacy-service | Spring Boot · MySQL | 8081 |
-| drug-catalog-service | Spring Boot · MySQL | 8082 |
+| **drug-catalog-service** | Spring Boot · MySQL | **8082** *(et 2ème instance sur **8092**)* |
 | stock-service | Spring Boot · MySQL | 8083 |
 | prescription-service | Spring Boot · MySQL | 8084 |
 | reservation-service | Spring Boot · MySQL | 8085 |
@@ -42,66 +47,98 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 - Communication **synchrone** : OpenFeign + Resilience4j (circuit breaker, fallback).
 - Communication **asynchrone** : RabbitMQ (exchange `pharmap.events`).
 
-## 4. Structure du dépôt
+---
 
-```
-Backend/            un projet Maven par microservice + eureka-server, config-server, api-gateway
-Frontend/           application Angular
-Documentation/
-  Presentation/     support de présentation
-  Diagrams/         architecture, cas d'utilisation, données, séquences (Mermaid + SVG)
-  0X-*.md           dossier de conception
-docker-compose.yml  bases de données, RabbitMQ, Keycloak
-```
+## 4. Eureka Server – Haute Disponibilité & Enregistrement (Atelier 1)
 
-## 5. Documentation de conception
+Deux instances Eureka Server fonctionnent en cluster pair-à-pair (peer-aware) sur les ports **8761** et **8762**.
+Le microservice convoité **`DRUG-CATALOG-SERVICE`** est exécuté en **2 instances simultanées** (port 8082 et port 8092).
 
-| | |
-|---|---|
-| [Checklist séance 4](Documentation/00-checklist-seance4.md) | où trouver chaque élément |
-| [1. Sujet, acteurs, fonctionnalités](Documentation/01-sujet-acteurs-fonctionnalites.md) | |
-| [2. Découpage en microservices](Documentation/02-decoupage-microservices.md) | |
-| [3. Données par service](Documentation/03-donnees.md) | |
-| [4. Interactions](Documentation/04-interactions.md) | synchrone / asynchrone |
-| [5. API REST](Documentation/05-api-rest.md) | endpoints |
-| [6. Architecture technique](Documentation/06-architecture.md) | stack, sécurité, ports |
-| [7. Organisation, planning, risques](Documentation/07-organisation-planning-risques.md) | |
+### Instance Eureka 1 (Port 8761)
+![Eureka Dashboard 8761](Documentation/Screenshots/eureka-dashboard-8761.png)
 
-## 6. Lancer le projet en local
+### Instance Eureka 2 (Port 8762)
+![Eureka Dashboard 8762](Documentation/Screenshots/eureka-dashboard-8762.png)
 
-**Prérequis** : JDK 17, Maven 3.9+ (ou les `mvnw` fournis), Docker Desktop, Node.js (pour le front).
+---
 
+## 5. Observabilité & Spring Boot Actuator (Atelier 2)
+
+Spring Boot Actuator est intégré avec tous les endpoints exposés (`health`, `info`, `metrics`, `loggers`).
+Relié à Eureka (`eureka.client.healthcheck.enabled=true`), l'état de santé réel remonte dans l'annuaire.
+
+### 5.1 Endpoint `/actuator/health` avec HealthIndicator personnalisé
+Le microservice expose son état global, la connectivité MySQL et le composant personnalisé `drugCatalog` (affichant le nombre de médicaments disponibles) :
+![Actuator Health](Documentation/Screenshots/actuator-health.png)
+
+### 5.2 Endpoint `/actuator/info`
+Affiche les métadonnées de l'application et les membres responsables :
+![Actuator Info](Documentation/Screenshots/actuator-info.png)
+
+### 5.3 Endpoint `/actuator/metrics`
+Expose les métriques du runtime (JVM, mémoire, requêtes HTTP, etc.) :
+![Actuator Metrics](Documentation/Screenshots/actuator-metrics.png)
+
+---
+
+## 6. Swagger UI & Contrat d'API (Drug Catalog Service)
+
+Documentation OpenAPI et Swagger UI accessible sur `http://localhost:8082/swagger-ui.html` :
+![Swagger UI](Documentation/Screenshots/swagger-ui.png)
+
+### Endpoints CRUD implémentés (MS2 - Slides 12 & 13)
+- `GET /api/drugs?search=&category=` : recherche par mot-clé (nom commercial ou DCI) et filtre catégorie
+- `GET /api/drugs/{id}` : détail d'un médicament
+- `GET /api/drugs/{id}/equivalents` : liste des génériques équivalents
+- `POST /api/drugs` : création d'un médicament
+- `PUT /api/drugs/{id}` : mise à jour
+- `PATCH /api/drugs/{id}/withdraw` : retrait du marché (`status=WITHDRAWN`, publication de l'événement RabbitMQ `drug.withdrawn`)
+- `DELETE /api/drugs/{id}` : suppression
+- `POST /api/drugs/{id}/equivalents` : association générique bidirectionnelle
+- `GET /api/categories` : liste des catégories thérapeutiques (ATC)
+- `POST /api/categories` : création d'une catégorie
+
+---
+
+## 7. Instructions pour lancer le projet
+
+### 7.1 Prérequis
+- **JDK 17 ou 21** (`ms-21.0.8`)
+- **MySQL (XAMPP ou WAMP)** : démarrer MySQL depuis le panneau de contrôle XAMPP.
+- **Maven Wrapper** : `./mvnw` inclus dans chaque projet.
+
+### 7.2 Démarrer les 2 instances Eureka
 ```bash
-# 1. Infrastructure : choisir ce dont on a besoin...
-docker compose up -d mysql-pharmacy rabbitmq     # exemple pour pharmacy-service
-# ... ou tout démarrer
-docker compose up -d
+# Terminal 1 - Eureka Instance 1
+cd Backend/eureka-server
+./mvnw spring-boot:run
 
-# 2. Infrastructure Spring Cloud (dans cet ordre, depuis l'IDE ou en ligne de commande)
-cd Backend/eureka-server && ./mvnw spring-boot:run     # http://localhost:8761
-cd Backend/config-server && ./mvnw spring-boot:run     # http://localhost:8888
-cd Backend/api-gateway   && ./mvnw spring-boot:run     # http://localhost:8080
-
-# 3. Un microservice (exemple)
-cd Backend/pharmacy-service && ./mvnw spring-boot:run # Swagger : http://localhost:8081/swagger-ui.html
+# Terminal 2 - Eureka Instance 2
+cd Backend/eureka-server
+./mvnw spring-boot:run -Dspring-boot.run.profiles=eureka2
 ```
 
-Chaque microservice démarre **seul** : Eureka et le Config Server sont optionnels en développement. Les services dépendant d'autres services sont testés avec des *stubs* (voir [CONTRIBUTING.md](CONTRIBUTING.md)). Les tests (`./mvnw test`) n'ont besoin d'aucune infrastructure (H2 en mémoire).
+### 7.3 Démarrer les 2 instances de `drug-catalog-service`
+```bash
+# Terminal 3 - Instance 1 (port 8082)
+cd Backend/drug-catalog-service
+./mvnw spring-boot:run
 
-**Port déjà utilisé ?** Chaque service lit son port dans la variable `SERVER_PORT` (ex. Oracle XE occupe souvent le 8080) : `SERVER_PORT=8088 ./mvnw spring-boot:run`. Mettre à jour le port du front en conséquence.
+# Terminal 4 - Instance 2 (port 8092)
+cd Backend/drug-catalog-service
+SERVER_PORT=8092 ./mvnw spring-boot:run
+```
 
-La dockerisation complète (un seul `docker compose up` pour tout) est prévue en séance 9.
+---
 
-## 7. Organisation
+## 8. Organisation & Planning
 
-Gestion de projet : **GitHub Projects** (Kanban). Workflow Git et conventions : [CONTRIBUTING.md](CONTRIBUTING.md). Planning et risques : [Documentation/07-organisation-planning-risques.md](Documentation/07-organisation-planning-risques.md).
-
-| Séance | Étape |
-|---|---|
-| S4 | Validation de la conception *(étape actuelle)* |
-| S5 | CRUD + API Gateway |
-| S6 | Communication synchrone |
-| S7 | Communication asynchrone |
-| S8 | Sécurité Keycloak |
-| S9 | Dockerisation |
-| S10 | Soutenance |
+| Séance | Étape | Statut |
+|---|---|---|
+| S4 | Validation de la conception | ✅ Validé |
+| **S5** | **Eureka (HA) + CRUD + Actuator** | **✅ Fonctionnel & Validé** |
+| S6 | Communication synchrone (OpenFeign + Resilience4j) | À venir |
+| S7 | Communication asynchrone (RabbitMQ) | À venir |
+| S8 | Sécurité Keycloak (JWT) | À venir |
+| S9 | Dockerisation | À venir |
+| S10 | Soutenance finale | À venir |

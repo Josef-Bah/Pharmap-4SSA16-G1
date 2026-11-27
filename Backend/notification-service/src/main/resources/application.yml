@@ -4,28 +4,46 @@ server:
 spring:
   application:
     name: notification-service
-  config:
-    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
-  mongodb:
-    uri: ${MONGO_URI:mongodb://localhost:27017/pharmap_notification}
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017/pharmap_notification}
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: 5672
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
 
+# ─── Eureka Client (Atelier 1 & 2) ──────────────────────────────────────────
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka,http://localhost:8762/eureka}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
   instance:
     prefer-ip-address: true
 
+# ─── Actuator (Observabilite) ────────────────────────────────────────────────
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,loggers
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: notification-service
+    version: 1.0.0
+    description: Microservice commun d'alertes et notifications (MongoDB)
+    team: Equipe Pharmap
 
 springdoc:
   swagger-ui:
