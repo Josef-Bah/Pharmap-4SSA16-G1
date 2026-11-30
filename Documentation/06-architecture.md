@@ -37,12 +37,12 @@ Version Mermaid éditable : [`Diagrams/architecture.md`](Diagrams/architecture.m
 | Composant | Port |
 |---|---|
 | Front-end | 4200 |
-| API Gateway | 8080 |
+| API Gateway (`gateway`) | 8085 |
 | pharmacy-service | 8081 |
 | drug-catalog-service | 8082 |
 | stock-service | 8083 |
 | prescription-service | 8084 |
-| reservation-service | 8085 |
+| reservation-service | 8089 |
 | notification-service | 8086 |
 | Eureka (pair) | 8763 / 8764 |
 | Config Server | 8888 |

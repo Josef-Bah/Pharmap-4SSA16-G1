@@ -1,5 +1,8 @@
 server:
   port: ${SERVER_PORT:8081}
+  # Respecte les en-têtes X-Forwarded-* envoyés par la gateway
+  # (Swagger affiche alors http://localhost:8085 comme serveur)
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -33,6 +36,7 @@ eureka:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8763/eureka/,http://localhost:8764/eureka/}
   instance:
+    instance-id: ${spring.application.name}:${server.port}
     prefer-ip-address: true
 
 management:

@@ -5,7 +5,7 @@ flowchart LR
   FE["Front-end<br/>Angular :4200"]
   subgraph DOCKER["Docker host"]
     direction LR
-    GW["API Gateway<br/>Spring Cloud Gateway :8080"]
+    GW["API Gateway<br/>Spring Cloud Gateway :8085"]
     KC["Keycloak :8180<br/>rôles PATIENT / PHARMACIST / ADMIN"]
     EU["Eureka :8763 / :8764"]
     CFG["Config Server :8888"]
@@ -15,7 +15,7 @@ flowchart LR
       DR["drug-catalog-service :8082"]
       ST["stock-service :8083"]
       PR["prescription-service :8084"]
-      RS["reservation-service :8085"]
+      RS["reservation-service :8089"]
       NT["notification-service :8086"]
     end
     DB1[("MySQL<br/>pharmacy")]

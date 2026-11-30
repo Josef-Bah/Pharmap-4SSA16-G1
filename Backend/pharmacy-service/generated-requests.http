@@ -1,0 +1,94 @@
+# Après POST, remplacer ces valeurs par les IDs retournés avant PUT/DELETE.
+@pharmacyId = 0
+@dutyId = 0
+
+### Lister les pharmacies via la Gateway
+GET http://localhost:8085/api/pharmacies
+Accept: application/json
+
+### Filtrer par ville
+GET http://localhost:8085/api/pharmacies?city=Tunis
+Accept: application/json
+
+### Créer une pharmacie (changer licenseNumber s'il existe déjà)
+POST http://localhost:8085/api/pharmacies
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Pharmacie Test Manel",
+  "address": "10 Avenue Habib Bourguiba",
+  "city": "Tunis",
+  "latitude": 36.8065,
+  "longitude": 10.1815,
+  "phone": "+216 22 123 456",
+  "licenseNumber": "MANEL-TEST-20261130-001",
+  "pharmacistKeycloakId": null
+}
+
+### Consulter une pharmacie (remplacer pharmacyId par un id existant)
+GET http://localhost:8085/api/pharmacies/{{pharmacyId}}
+Accept: application/json
+
+### Modifier une pharmacie (utiliser l'id retourné par le POST)
+PUT http://localhost:8085/api/pharmacies/{{pharmacyId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Pharmacie Test Manel Modifiée",
+  "address": "12 Avenue Habib Bourguiba",
+  "city": "Tunis",
+  "latitude": 36.8065,
+  "longitude": 10.1815,
+  "phone": "+216 22 123 456",
+  "licenseNumber": "MANEL-TEST-20261130-001",
+  "pharmacistKeycloakId": null
+}
+
+### Rechercher les pharmacies proches
+GET http://localhost:8085/api/pharmacies/nearby?lat=36.8&lng=10.18&radius=5
+Accept: application/json
+
+### Pharmacies de garde à une date
+GET http://localhost:8085/api/pharmacies/on-duty?date=2026-12-01
+Accept: application/json
+
+### Créer une période de garde (remplacer pharmacyId par un id existant)
+POST http://localhost:8085/api/pharmacies/{{pharmacyId}}/duties
+Content-Type: application/json
+Accept: application/json
+
+{
+  "startDate": "2026-12-01",
+  "endDate": "2026-12-10"
+}
+
+### Consulter les périodes de garde
+GET http://localhost:8085/api/pharmacies/{{pharmacyId}}/duties
+Accept: application/json
+
+### Supprimer une période de garde (remplacer les ids par des ids existants)
+DELETE http://localhost:8085/api/pharmacies/{{pharmacyId}}/duties/{{dutyId}}
+
+### Consulter les horaires
+GET http://localhost:8085/api/pharmacies/{{pharmacyId}}/opening-hours
+Accept: application/json
+
+### Remplacer les horaires hebdomadaires
+PUT http://localhost:8085/api/pharmacies/{{pharmacyId}}/opening-hours
+Content-Type: application/json
+Accept: application/json
+
+{
+  "openingHours": [
+    {
+      "dayOfWeek": "MONDAY",
+      "openTime": "08:00:00",
+      "closeTime": "17:00:00"
+    }
+  ]
+}
+
+### Supprimer la pharmacie de test (à exécuter en dernier)
+DELETE http://localhost:8085/api/pharmacies/{{pharmacyId}}

@@ -4,9 +4,9 @@
 
 | | |
 |---|---|
-| Port | `8085` |
+| Port | `8089` |
 | Base de données | MySQL (`pharmap_reservation`) : port hôte 3311, conteneur `mysql-reservation` |
-| Swagger UI | http://localhost:8085/swagger-ui.html |
+| Swagger UI | http://localhost:8089/swagger-ui.html |
 
 ## Responsabilités
 - Créer une réservation après avoir vérifié médicament, ordonnance et stock.

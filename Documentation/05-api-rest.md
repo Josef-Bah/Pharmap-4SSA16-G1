@@ -1,6 +1,6 @@
 # 5. API REST : principaux endpoints
 
-Tous les appels passent par l'**API Gateway** (`http://localhost:8080`). Chaque service documente aussi son API avec **Swagger UI** (`/swagger-ui.html` sur son port).
+Tous les appels applicatifs passent par l'**API Gateway** (`http://localhost:8085`). Le portail Swagger agrégé est accessible via `http://localhost:8085/swagger-ui.html`; chaque microservice expose aussi ses propres spécifications OpenAPI sur son port.
 
 Conventions : JSON, verbes HTTP standards, codes de statut explicites (`201` + en-tête `Location` à la création, `400` validation, `404` introuvable, `409` conflit d'état, `503` service dépendant indisponible), erreurs au format `{ "timestamp", "status", "error", "message", "path" }`.
 
@@ -11,11 +11,15 @@ Conventions : JSON, verbes HTTP standards, codes de statut explicites (`201` + e
 | GET | `/api/pharmacies?city=` | 200 | Lister / filtrer les pharmacies | public |
 | GET | `/api/pharmacies/{id}` | 200, 404 | Détail d'une pharmacie | public |
 | GET | `/api/pharmacies/nearby?lat=&lng=&radius=` | 200, 400 | Pharmacies proches d'une position | public |
-| GET | `/api/pharmacies/on-duty?date=` | 200 | Pharmacies de garde à une date | public |
+| GET | `/api/pharmacies/on-duty?date=` | 200, 400 | Pharmacies de garde à une date | public |
 | POST | `/api/pharmacies` | 201, 400, 409 | Créer une pharmacie | ADMIN |
-| PUT | `/api/pharmacies/{id}` | 200, 400, 404 | Modifier une pharmacie | ADMIN, PHARMACIST |
+| PUT | `/api/pharmacies/{id}` | 200, 400, 404, 409 | Modifier une pharmacie | ADMIN, PHARMACIST |
 | DELETE | `/api/pharmacies/{id}` | 204, 404 | Supprimer une pharmacie | ADMIN |
-| POST | `/api/pharmacies/{id}/duties` | 201, 400, 404 | Ajouter une période de garde | ADMIN, PHARMACIST |
+| POST | `/api/pharmacies/{id}/duties` | 201, 400, 404 | Ajouter une période de garde (publie `pharmacy.duty.changed`) | ADMIN, PHARMACIST |
+| GET | `/api/pharmacies/{id}/duties` | 200, 404 | Lister les gardes d'une pharmacie | public |
+| DELETE | `/api/pharmacies/{id}/duties/{dutyId}` | 204, 404 | Retirer une garde (publie `pharmacy.duty.changed`) | ADMIN, PHARMACIST |
+| GET | `/api/pharmacies/{id}/opening-hours` | 200, 404 | Horaires hebdomadaires | public |
+| PUT | `/api/pharmacies/{id}/opening-hours` | 200, 400, 404 | Remplacer les horaires | ADMIN, PHARMACIST |
 
 ## `drug-catalog-service` (:8082)
 
@@ -53,7 +57,7 @@ Conventions : JSON, verbes HTTP standards, codes de statut explicites (`201` + e
 | PATCH | `/api/prescriptions/{id}/reject` | 200, 404, 409 | Rejeter avec un motif | PHARMACIST |
 | GET | `/api/prescriptions/{id}/covers?drugId=` | 200, 404 | L'ordonnance couvre-t-elle ce médicament ? | interne (Reservation) |
 
-## `reservation-service` (:8085)
+## `reservation-service` (:8089)
 
 | Méthode | URI | Statuts | Description | Accès |
 |---|---|---|---|---|
