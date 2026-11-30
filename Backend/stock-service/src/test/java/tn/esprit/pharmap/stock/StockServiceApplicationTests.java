@@ -27,6 +27,13 @@ class StockServiceApplicationTests {
 	}
 
 	@Test
+	void openApiUsesRelativeServerUrlForGatewayRequests() throws Exception {
+		mockMvc.perform(get("/v3/api-docs"))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("\"url\":\"/\"")));
+	}
+
+	@Test
 	void actuatorExposesHealthInfoAndMetricsWithoutSensitiveEndpoints() throws Exception {
 		mockMvc.perform(get("/actuator/health"))
 				.andExpect(status().isOk())

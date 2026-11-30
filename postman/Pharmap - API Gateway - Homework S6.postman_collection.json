@@ -1,0 +1,86 @@
+{
+  "info": {
+    "_postman_id": "b7d16d83-7924-4a56-926c-4111b5506ef8",
+    "name": "Pharmap - API Gateway - Homework S6",
+    "description": "Smoke tests des routes via la Gateway. Les endpoints de démonstration des cinq services retournent une liste vide; leur persistance métier et leur authentification restent à implémenter.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gatewayBaseUrl",
+      "value": "http://localhost:18080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Pharmacy Service",
+      "description": "GET de démonstration pour vérifier le routage Gateway; retourne [] sans persistance métier.",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gatewayBaseUrl}}/api/pharmacies"
+      }
+    },
+    {
+      "name": "Drug Catalog Service",
+      "description": "GET de démonstration pour vérifier le routage Gateway; retourne [] sans persistance métier.",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gatewayBaseUrl}}/api/drugs"
+      }
+    },
+    {
+      "name": "Stock Service",
+      "description": "Liste les disponibilités; drugId est obligatoire. Sur la base H2 vide, la réponse attendue est une liste vide.",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gatewayBaseUrl}}/api/stocks?drugId=1"
+      }
+    },
+    {
+      "name": "Prescription Service",
+      "description": "GET de démonstration pour vérifier le routage Gateway; retourne [] sans authentification ni persistance métier.",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gatewayBaseUrl}}/api/prescriptions/me"
+      }
+    },
+    {
+      "name": "Reservation Service",
+      "description": "GET de démonstration pour vérifier le routage Gateway; retourne [] sans authentification ni persistance métier.",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gatewayBaseUrl}}/api/reservations/me"
+      }
+    },
+    {
+      "name": "Notification Service",
+      "description": "GET de démonstration pour vérifier le routage Gateway; retourne [] sans authentification ni persistance métier.",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gatewayBaseUrl}}/api/notifications/me?unread=true"
+      }
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Gateway endpoint returns HTTP 200', function () {",
+          "    pm.response.to.have.status(200);",
+          "});",
+          "pm.test('Endpoint returns a JSON array', function () {",
+          "    pm.expect(pm.response.json()).to.be.an('array');",
+          "});"
+        ]
+      }
+    }
+  ]
+}

@@ -17,6 +17,42 @@ spring:
                 allowedMethods: "*"
                 allowedHeaders: "*"
           routes:
+            - id: pharmacy-openapi
+              uri: lb://pharmacy-service
+              predicates:
+                - Path=/v3/api-docs/pharmacy-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: drug-catalog-openapi
+              uri: lb://drug-catalog-service
+              predicates:
+                - Path=/v3/api-docs/drug-catalog-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: stock-openapi
+              uri: lb://stock-service
+              predicates:
+                - Path=/v3/api-docs/stock-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: prescription-openapi
+              uri: lb://prescription-service
+              predicates:
+                - Path=/v3/api-docs/prescription-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: reservation-openapi
+              uri: lb://reservation-service
+              predicates:
+                - Path=/v3/api-docs/reservation-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: notification-openapi
+              uri: lb://notification-service
+              predicates:
+                - Path=/v3/api-docs/notification-service
+              filters:
+                - SetPath=/v3/api-docs
             - id: pharmacy-service
               uri: lb://pharmacy-service
               predicates:
@@ -29,6 +65,11 @@ spring:
               uri: lb://stock-service
               predicates:
                 - Path=/api/stocks/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: stockService
+                    fallbackUri: forward:/fallback/stock
             - id: prescription-service
               uri: lb://prescription-service
               predicates:
@@ -42,15 +83,59 @@ spring:
               predicates:
                 - Path=/api/alerts/**,/api/notifications/**
 
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls:
+      - name: pharmacy-service
+        url: /v3/api-docs/pharmacy-service
+      - name: drug-catalog-service
+        url: /v3/api-docs/drug-catalog-service
+      - name: stock-service
+        url: /v3/api-docs/stock-service
+      - name: prescription-service
+        url: /v3/api-docs/prescription-service
+      - name: reservation-service
+        url: /v3/api-docs/reservation-service
+      - name: notification-service
+        url: /v3/api-docs/notification-service
+    urls-primary-name: stock-service
+
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/,http://localhost:8762/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
   instance:
     prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      stockService:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        wait-duration-in-open-state: 10s
+        failure-rate-threshold: 50
 
 management:
+  endpoint:
+    gateway:
+      access: read-only
   endpoints:
     web:
       exposure:
         include: health,info,gateway
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    org.springframework.cloud.loadbalancer.core.RandomLoadBalancer: DEBUG
+    io.github.resilience4j.circuitbreaker: INFO

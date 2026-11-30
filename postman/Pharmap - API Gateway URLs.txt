@@ -1,0 +1,97 @@
+PHARMAP - API URLs FOR POSTMAN
+================================
+
+Gateway URL: http://localhost:18080
+Send requests through this Gateway URL, not directly to a microservice port.
+Choose the HTTP method shown below in Postman.
+Replace values in {braces} with real IDs. Example values are illustrative.
+
+DRUG CATALOG SERVICE
+--------------------
+GET  http://localhost:18080/api/drugs
+GET  http://localhost:18080/api/categories
+
+Currently implemented: GET only. These demo endpoints return an empty list.
+
+PHARMACY SERVICE
+----------------
+GET  http://localhost:18080/api/pharmacies
+
+Currently implemented: GET only. This demo endpoint returns an empty list.
+
+STOCK SERVICE
+-------------
+GET  http://localhost:18080/api/stocks?drugId={drugId}&minQuantity={minQuantity}
+     drugId is required; minQuantity is optional and defaults to 1.
+
+GET  http://localhost:18080/api/stocks/pharmacy/{pharmacyId}
+     Optional query parameter: level=OUT_OF_STOCK, LOW, or AVAILABLE.
+
+GET  http://localhost:18080/api/stocks/pharmacy/{pharmacyId}/summary
+
+GET  http://localhost:18080/api/stocks/{id}/movements?limit={limit}
+     limit is optional and defaults to 50.
+
+PUT  http://localhost:18080/api/stocks/{pharmacyId}/{drugId}
+     Body (raw JSON):
+     {
+       "quantity": 20,
+       "lowStockThreshold": 5
+     }
+
+DELETE  http://localhost:18080/api/stocks/{id}
+        No request body. Returns 204 No Content if deleted.
+        Deletion is rejected with 409 if the item has reservations or movement history.
+
+POST  http://localhost:18080/api/stocks/hold
+      Body (raw JSON; IDs must exist and stock must be available):
+      {
+        "reservationId": 501,
+        "pharmacyId": 10,
+        "drugId": 9,
+        "quantity": 1,
+        "ttlMinutes": 30
+      }
+
+POST  http://localhost:18080/api/stocks/release
+      Body (raw JSON; reservation must have an active hold):
+      {
+        "reservationId": 501
+      }
+
+POST  http://localhost:18080/api/stocks/confirm
+      Body (raw JSON; reservation must have an active hold):
+      {
+        "reservationId": 501
+      }
+
+PRESCRIPTION SERVICE
+--------------------
+GET  http://localhost:18080/api/prescriptions/me
+
+Currently implemented: GET demo endpoint; returns an empty list.
+
+RESERVATION SERVICE
+-------------------
+GET  http://localhost:18080/api/reservations/me
+
+Currently implemented: GET demo endpoint; returns an empty list.
+
+NOTIFICATION SERVICE
+--------------------
+GET  http://localhost:18080/api/notifications/me?unread=true
+
+Currently implemented: GET demo endpoint; returns an empty list.
+
+IMPORTANT
+---------
+- The five non-Stock services currently expose demo GET endpoints only; they do
+  not currently implement POST, PUT, or DELETE CRUD operations.
+- Stock PUT may create an item if the pharmacy and drug IDs exist.
+- Stock DELETE needs an item ID (the response field named "id"), not a
+  pharmacyId or drugId.
+- The Stock release and confirm requests require a reservation with an existing
+  active hold. Do not send both for the same reservation.
+- Gateway fallback route (for failure testing only):
+  GET  http://localhost:18080/fallback/stock
+  The normal way to test it is to call a Stock route while Stock is unavailable.
