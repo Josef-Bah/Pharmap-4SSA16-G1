@@ -3,193 +3,54 @@ server:
 
 spring:
   application:
-    name: gateway
-
+    name: api-gateway
   config:
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
-
   cloud:
-    loadbalancer:
-      # La Gateway préfère les instances de drug-catalog-service de cette zone.
-      zone: local
     gateway:
       server:
         webflux:
-
           globalcors:
             cors-configurations:
               '[/**]':
-                allowedOrigins:
-                  - "http://localhost:4200"
-                allowedMethods:
-                  - "*"
-                allowedHeaders:
-                  - "*"
-
+                allowedOrigins: "http://localhost:4200"
+                allowedMethods: "*"
+                allowedHeaders: "*"
           routes:
-
-            # ==========================================================
-            # MICROservices
-            # ==========================================================
-
             - id: pharmacy-service
               uri: lb://pharmacy-service
               predicates:
                 - Path=/api/pharmacies/**
-              filters:
-                - name: CircuitBreaker
-                  args:
-                    name: pharmacyServiceCircuitBreaker
-                    fallbackUri: forward:/fallback/pharmacy
-
             - id: drug-catalog-service
               uri: lb://drug-catalog-service
               predicates:
                 - Path=/api/drugs/**,/api/categories/**
-
             - id: stock-service
               uri: lb://stock-service
               predicates:
                 - Path=/api/stocks/**
-
             - id: prescription-service
               uri: lb://prescription-service
               predicates:
                 - Path=/api/prescriptions/**
-
             - id: reservation-service
               uri: lb://reservation-service
               predicates:
                 - Path=/api/reservations/**
-
             - id: notification-service
               uri: lb://notification-service
               predicates:
                 - Path=/api/alerts/**,/api/notifications/**
 
-
-            # ==========================================================
-            # OPENAPI DOCUMENTATION
-            # ==========================================================
-
-            - id: pharmacy-service-docs
-              uri: lb://pharmacy-service
-              predicates:
-                - Path=/pharmacy-service/v3/api-docs
-              filters:
-                - RewritePath=/pharmacy-service/v3/api-docs, /v3/api-docs
-
-            - id: drug-catalog-service-docs
-              uri: lb://drug-catalog-service
-              predicates:
-                - Path=/drug-catalog-service/v3/api-docs
-              filters:
-                - RewritePath=/drug-catalog-service/v3/api-docs, /v3/api-docs
-
-            - id: stock-service-docs
-              uri: lb://stock-service
-              predicates:
-                - Path=/stock-service/v3/api-docs
-              filters:
-                - RewritePath=/stock-service/v3/api-docs, /v3/api-docs
-
-            - id: prescription-service-docs
-              uri: lb://prescription-service
-              predicates:
-                - Path=/prescription-service/v3/api-docs
-              filters:
-                - RewritePath=/prescription-service/v3/api-docs, /v3/api-docs
-
-            - id: reservation-service-docs
-              uri: lb://reservation-service
-              predicates:
-                - Path=/reservation-service/v3/api-docs
-              filters:
-                - RewritePath=/reservation-service/v3/api-docs, /v3/api-docs
-
-            - id: notification-service-docs
-              uri: lb://notification-service
-              predicates:
-                - Path=/notification-service/v3/api-docs
-              filters:
-                - RewritePath=/notification-service/v3/api-docs, /v3/api-docs
-
-
-            # ==========================================================
-            # EUREKA DASHBOARD
-            # ==========================================================
-
-            - id: eureka-dashboard
-              uri: http://localhost:8763
-              predicates:
-                - Path=/eureka/web
-              filters:
-                - SetPath=/
-
-            - id: eureka-static
-              uri: http://localhost:8763
-              predicates:
-                - Path=/eureka/**
-
-
-# ==============================================================
-# SWAGGER UI
-# ==============================================================
-
-springdoc:
-  swagger-ui:
-    path: /swagger-ui.html
-    urls-primary-name: Pharmacy
-
-    urls:
-      - name: Pharmacy
-        url: /pharmacy-service/v3/api-docs
-
-      - name: Drug Catalog
-        url: /drug-catalog-service/v3/api-docs
-
-      - name: Stock
-        url: /stock-service/v3/api-docs
-
-      - name: Prescription
-        url: /prescription-service/v3/api-docs
-
-      - name: Reservation
-        url: /reservation-service/v3/api-docs
-
-      - name: Notification
-        url: /notification-service/v3/api-docs
-
-
-# ==============================================================
-# EUREKA CLIENT
-# ==============================================================
-
 eureka:
   client:
-    register-with-eureka: true
-    fetch-registry: true
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8763/eureka/}
-
+      defaultZone: ${EUREKA_URL:http://localhost:8763/eureka/,http://localhost:8764/eureka/}
   instance:
     prefer-ip-address: true
-
-
-# ==============================================================
-# ACTUATOR
-# ==============================================================
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info,gateway
-
-  endpoint:
-    gateway:
-      access: unrestricted
-
-  webflux:
-    x-forwarded:
-      prefix-enabled: false

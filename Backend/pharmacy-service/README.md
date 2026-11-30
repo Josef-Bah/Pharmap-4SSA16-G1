@@ -6,7 +6,7 @@
 |---|---|
 | Port | `8081` |
 | Base de données | MySQL (`pharmap_pharmacy`) : port hôte 3307, conteneur `mysql-pharmacy` |
-| Swagger UI centralisé | http://localhost:8085/swagger-ui.html |
+| Swagger UI | http://localhost:8081/swagger-ui.html |
 | Eureka | http://localhost:8763 et http://localhost:8764 |
 | Diagramme de classes | [`Documentation/Diagrams/ms1-pharmacy-classes.md`](../../Documentation/Diagrams/ms1-pharmacy-classes.md) |
 | Interactions (sync / async) | [`Documentation/Diagrams/ms1-pharmacy-interactions.md`](../../Documentation/Diagrams/ms1-pharmacy-interactions.md) |
@@ -30,8 +30,7 @@ Horaires et gardes sont supprimés avec leur pharmacie (cascade). Les autres ser
 
 ## API REST
 
-Les requêtes applicatives passent uniquement par la Gateway :
-`http://localhost:8085/api/pharmacies/...`. JSON partout.
+Via la Gateway : `http://localhost:8080/api/pharmacies/...` (ou directement `:8081`). JSON partout.
 
 | Méthode | URI | Statuts | Description | Accès (S8) |
 |---|---|---|---|---|

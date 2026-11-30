@@ -35,6 +35,7 @@ PUT http://localhost:8085/api/pharmacies/{{pharmacyId}}
 Content-Type: application/json
 Accept: application/json
 
+
 {
   "name": "Pharmacie Test Manel Modifiée",
   "address": "12 Avenue Habib Bourguiba",

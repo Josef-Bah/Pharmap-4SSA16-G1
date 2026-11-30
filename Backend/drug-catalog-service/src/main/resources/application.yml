@@ -27,8 +27,6 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8763/eureka/,http://localhost:8764/eureka/}
   instance:
     prefer-ip-address: true
-    metadata-map:
-      zone: local
 
 management:
   endpoints:

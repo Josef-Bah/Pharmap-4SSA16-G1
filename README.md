@@ -27,7 +27,7 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 
 | Composant | Technologie | Port |
 |---|---|---|
-| API Gateway (`gateway`) | Spring Cloud Gateway | 8085 |
+| API Gateway | Spring Cloud Gateway | 8080 |
 | Eureka (pair 1) | Spring Cloud Netflix Eureka | 8763 |
 | Eureka (pair 2) | Spring Cloud Netflix Eureka | 8764 |
 | Config Server | Spring Cloud Config | 8888 |
@@ -37,7 +37,7 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 | drug-catalog-service | Spring Boot · MySQL | 8082 |
 | stock-service | Spring Boot · MySQL | 8083 |
 | prescription-service | Spring Boot · MySQL | 8084 |
-| reservation-service | Spring Boot · MySQL | 8089 |
+| reservation-service | Spring Boot · MySQL | 8085 |
 | notification-service | Spring Boot · MongoDB | 8086 |
 
 - Communication **synchrone** : OpenFeign + Resilience4j (circuit breaker, fallback).
@@ -70,7 +70,7 @@ docker-compose.yml  bases de données, RabbitMQ, Keycloak
 
 ## 6. Lancer le projet en local
 
-**Prérequis** : JDK 17, Maven 3.9+ (ou les `mvnw` fournis), Docker Desktop, Node.js (pour le front).
+**Prérequis** : JDK 25, Maven 3.9+ (ou les `mvnw` fournis), Docker Desktop, Node.js (pour le front).
 
 ```bash
 # 1. Infrastructure : choisir ce dont on a besoin...
@@ -81,33 +81,11 @@ docker compose up -d
 # 2. Infrastructure Spring Cloud (dans cet ordre, depuis l'IDE ou en ligne de commande)
 cd Backend/eureka-server && ./mvnw spring-boot:run     # http://localhost:8763 (second nœud : port 8764)
 cd Backend/config-server && ./mvnw spring-boot:run     # http://localhost:8888
-cd Backend/api-gateway   && ./mvnw spring-boot:run     # http://localhost:8085
+cd Backend/api-gateway   && ./mvnw spring-boot:run     # http://localhost:8080
 
 # 3. Un microservice (exemple)
 cd Backend/pharmacy-service && ./mvnw spring-boot:run # Swagger : http://localhost:8081/swagger-ui.html
 ```
-
-Les appels applicatifs doivent utiliser la Gateway (`http://localhost:8085`), par exemple
-`GET http://localhost:8085/api/pharmacies`. Le portail Swagger agrégé est disponible à
-`http://localhost:8085/swagger-ui.html`. Le registre Eureka de ce projet écoute sur 8763
-(et 8764 si le second nœud est lancé).
-
-La Gateway sélectionne aléatoirement les instances de `pharmacy-service` : lancer au moins
-deux instances (par exemple 8081 et 8087) pour observer la répartition. `drug-catalog-service`
-utilise la préférence de zone `local` (métadonnée Eureka du service), une stratégie distincte
-de Round Robin et Random. L’arrêt de `pharmacy-service` permet de vérifier son fallback HTTP 503
-à `GET http://localhost:8085/api/pharmacies`.
-Dans IntelliJ, la configuration partagée `PharmacyService-8087` lance la seconde instance pour
-la démonstration du load balancing.
-
-Exemples Postman (toujours sur le port 8085) : `GET /api/pharmacies`,
-`GET /api/drugs`, `GET /api/stocks`, `GET /api/prescriptions/me`,
-`GET /api/reservations/me` et `GET /api/notifications/me?unread=true`.
-Les routes des six services et leurs entrées Swagger sont configurées; dans cette copie,
-seul `pharmacy-service` contient actuellement un contrôleur REST. Les autres requêtes ne
-réussiront qu'une fois leurs endpoints implémentés et leurs services enregistrés dans Eureka.
-Pour les captures de l'atelier, vérifier `gateway` sur le dashboard Eureka, exécuter une
-requête Postman sur `http://localhost:8085/api/pharmacies`, puis ouvrir le portail Swagger.
 
 Chaque microservice démarre **seul** : Eureka et le Config Server sont optionnels en développement. Les services dépendant d'autres services sont testés avec des *stubs* (voir [CONTRIBUTING.md](CONTRIBUTING.md)). Les tests (`./mvnw test`) n'ont besoin d'aucune infrastructure (H2 en mémoire).
 
