@@ -30,6 +30,7 @@ The paths match the API contracts documented in `../../Documentation/05-api-rest
 ## Eureka and startup
 
 The Gateway registers and fetches the registry from `http://localhost:8761/eureka/` and `http://localhost:8762/eureka/` by default. Override both with `EUREKA_URL` when using a different registry setup.
+For local runs, each service advertises `localhost` so the Gateway reaches its registered address on the same machine. If services run on another host, set `EUREKA_INSTANCE_HOST` to a hostname or IP reachable from the Gateway before starting them.
 
 Start Eureka (and its peer, if configured), then start the Gateway:
 

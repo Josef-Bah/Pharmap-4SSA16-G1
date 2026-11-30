@@ -109,7 +109,8 @@ eureka:
     register-with-eureka: true
     fetch-registry: true
   instance:
-    prefer-ip-address: true
+    prefer-ip-address: false
+    hostname: ${EUREKA_INSTANCE_HOST:localhost}
     instance-id: ${spring.application.name}:${server.port}
 
 resilience4j:
