@@ -6,6 +6,9 @@ spring:
     name: eureka-server
 
 eureka:
+  server:
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000
   instance:
     hostname: ${EUREKA_HOST:localhost}
     instance-id: ${spring.application.name}:${server.port}
