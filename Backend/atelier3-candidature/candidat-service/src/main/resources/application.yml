@@ -1,0 +1,18 @@
+server:
+  port: ${SERVER_PORT:8091}
+
+spring:
+  application:
+    name: CANDIDAT
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8763/eureka/}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
