@@ -53,6 +53,24 @@ spring:
                 - Path=/v3/api-docs/notification-service
               filters:
                 - SetPath=/v3/api-docs
+            - id: candidature-openapi
+              uri: lb://candidature-service
+              predicates:
+                - Path=/v3/api-docs/candidature-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: candidat-openapi
+              uri: lb://CANDIDAT
+              predicates:
+                - Path=/v3/api-docs/CANDIDAT
+              filters:
+                - SetPath=/v3/api-docs
+            - id: job-openapi
+              uri: lb://JOB
+              predicates:
+                - Path=/v3/api-docs/JOB
+              filters:
+                - SetPath=/v3/api-docs
             - id: pharmacy-service
               uri: lb://pharmacy-service
               predicates:
@@ -82,6 +100,18 @@ spring:
               uri: lb://notification-service
               predicates:
                 - Path=/api/alerts/**,/api/notifications/**
+            - id: candidature-service
+              uri: lb://candidature-service
+              predicates:
+                - Path=/mic3/candidature/**
+            - id: candidat-service
+              uri: lb://CANDIDAT
+              predicates:
+                - Path=/mic1/candidates/**
+            - id: job-service
+              uri: lb://JOB
+              predicates:
+                - Path=/api/jobs/**
 
 springdoc:
   swagger-ui:
@@ -100,6 +130,12 @@ springdoc:
         url: /v3/api-docs/reservation-service
       - name: notification-service
         url: /v3/api-docs/notification-service
+      - name: candidature-service
+        url: /v3/api-docs/candidature-service
+      - name: CANDIDAT
+        url: /v3/api-docs/CANDIDAT
+      - name: JOB
+        url: /v3/api-docs/JOB
     urls-primary-name: stock-service
 
 eureka:

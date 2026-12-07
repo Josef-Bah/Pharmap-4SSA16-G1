@@ -14,6 +14,9 @@ flowchart LR
     Gateway --> Prescriptions[prescription-service]
     Gateway --> Reservations[reservation-service]
     Gateway --> Notifications[notification-service]
+    Gateway --> Candidature[candidature-service]
+    Gateway --> Candidat[CANDIDAT]
+    Gateway --> Job[JOB]
 ```
 
 | Service ID | Gateway business path | OpenAPI through Gateway |
@@ -24,8 +27,11 @@ flowchart LR
 | `prescription-service` | `/api/prescriptions/**` | `/v3/api-docs/prescription-service` |
 | `reservation-service` | `/api/reservations/**` | `/v3/api-docs/reservation-service` |
 | `notification-service` | `/api/alerts/**`, `/api/notifications/**` | `/v3/api-docs/notification-service` |
+| `candidature-service` | `/mic3/candidature/**` | `/v3/api-docs/candidature-service` |
+| `CANDIDAT` | `/mic1/candidates/**` | `/v3/api-docs/CANDIDAT` |
+| `JOB` | `/api/jobs/**` | `/v3/api-docs/JOB` |
 
-The paths match the API contracts documented in `../../Documentation/05-api-rest.md`. Each service now exposes a documented GET smoke-test endpoint so the Gateway and unified Swagger can be exercised end to end. The five services other than Stock return an empty list from these demo endpoints; they do not implement their documented business operations, authentication, or persistence.
+The paths match the APIs implemented by the corresponding services. Candidate, Job, and Candidature have persistent CRUD APIs; several of the older service routes remain GET smoke-test demos.
 
 ## Eureka and startup
 
@@ -90,7 +96,7 @@ For Pharmacy, use `Backend\pharmacy-service`, port `8088`, and a separate H2 dat
 
 ## Unified Swagger
 
-Open the centralized portal at `http://localhost:18080/swagger-ui.html`; visiting `http://localhost:18080/` redirects there. Its dropdown uses Gateway-relative OpenAPI URLs for all six services; no microservice port is exposed. Individual OpenAPI JSON is available at the paths in the route table above. Each service must be running and registered for its document to load. All services use the relative `/` server URL so Swagger UI's “Try it out” requests stay on the Gateway host. The five smoke-test documents are explicitly marked as demos.
+Open the centralized portal at `http://localhost:18080/swagger-ui.html`; visiting `http://localhost:18080/` redirects there. Its dropdown uses Gateway-relative OpenAPI URLs for all nine services; no microservice port is exposed. Individual OpenAPI JSON is available at the paths in the route table above. Each service must be running and registered for its document to load. All services use the relative `/` server URL so Swagger UI's “Try it out” requests stay on the Gateway host.
 
 ## Postman
 

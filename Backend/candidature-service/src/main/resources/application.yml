@@ -1,0 +1,72 @@
+server:
+  port: ${SERVER_PORT:8089}
+
+spring:
+  application:
+    name: candidature-service
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
+  config:
+    # Le Config Server est optionnel au démarrage (le service démarre même s'il est absent)
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3312/pharmap_candidature?createDatabaseIfNotExist=true&serverTimezone=UTC}
+    username: ${DB_USER:pharmap}
+    password: ${DB_PASSWORD:pharmap}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/,http://localhost:8762/eureka/}
+    healthcheck:
+      enabled: true
+  instance:
+    prefer-ip-address: false
+    hostname: ${EUREKA_INSTANCE_HOST:localhost}
+    instance-id: ${spring.application.name}:${server.port}
+    health-check-url-path: /actuator/health
+    status-page-url-path: /actuator/info
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-components: always
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: Candidature Service
+    description: Candidatures aux offres d'emploi Pharmap (atelier 3)
+    version: 1.0.0
+    owner: Mohamed Rayen Souayah
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+pharmap:
+  candidature:
+    decision-ttl-minutes: 1440   # délai maximal pour accepter ou refuser une candidature
+  integration:
+    # true : POST vérifie candidat et offre d'emploi via OpenFeign
+    validate-references: ${VALIDATE_REFERENCES:true}
+  clients:
+    candidat:
+      url: ${CANDIDAT_URL:}
+    job:
+      url: ${JOB_URL:}
