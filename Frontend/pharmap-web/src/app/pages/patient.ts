@@ -96,7 +96,7 @@ export class PatientPage implements OnInit {
   }
 
   drugLabel(d: Drug): string {
-    const withdrawn = d.status && d.status !== 'ACTIVE' ? ' (retiré)' : '';
+    const withdrawn = d.status === 'WITHDRAWN' ? ' (retiré du marché)' : '';
     return `${d.brandName}${d.price != null ? ' · ' + d.price + ' DT' : ''}${withdrawn}`;
   }
 
