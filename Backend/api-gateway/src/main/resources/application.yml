@@ -1,3 +1,6 @@
+# API Gateway : point d'accès unique de Pharmap (port 8080).
+# Toutes les routes utilisent lb://<nom Eureka> : aucune adresse de microservice écrite en dur.
+
 server:
   port: ${SERVER_PORT:8080}
 
@@ -17,11 +20,12 @@ spring:
                 allowedMethods: "*"
                 allowedHeaders: "*"
           routes:
+            # ---------- API métier ----------
             - id: pharmacy-service
               uri: lb://pharmacy-service
               predicates:
                 - Path=/api/pharmacies/**
-            - id: drug-catalog-service
+            - id: drug-catalog-service          # load balancer : Random
               uri: lb://drug-catalog-service
               predicates:
                 - Path=/api/drugs/**,/api/categories/**
@@ -29,10 +33,15 @@ spring:
               uri: lb://stock-service
               predicates:
                 - Path=/api/stocks/**
-            - id: prescription-service
+            - id: prescription-service          # load balancer : hachage X-Patient-Id + circuit breaker
               uri: lb://prescription-service
               predicates:
                 - Path=/api/prescriptions/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: prescriptionService
+                    fallbackUri: forward:/fallback/prescription-service
             - id: reservation-service
               uri: lb://reservation-service
               predicates:
@@ -42,15 +51,86 @@ spring:
               predicates:
                 - Path=/api/alerts/**,/api/notifications/**
 
+            # ---------- Documentation : /v3/api-docs/<service> -> /v3/api-docs du service ----------
+            - id: pharmacy-openapi
+              uri: lb://pharmacy-service
+              predicates:
+                - Path=/v3/api-docs/pharmacy-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: drug-catalog-openapi
+              uri: lb://drug-catalog-service
+              predicates:
+                - Path=/v3/api-docs/drug-catalog-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: stock-openapi
+              uri: lb://stock-service
+              predicates:
+                - Path=/v3/api-docs/stock-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: prescription-openapi
+              uri: lb://prescription-service
+              predicates:
+                - Path=/v3/api-docs/prescription-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: reservation-openapi
+              uri: lb://reservation-service
+              predicates:
+                - Path=/v3/api-docs/reservation-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: notification-openapi
+              uri: lb://notification-service
+              predicates:
+                - Path=/v3/api-docs/notification-service
+              filters:
+                - SetPath=/v3/api-docs
+
+# Portail Swagger unifié : http://localhost:8080/swagger-ui.html (liste déroulante des services)
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    urls-primary-name: prescription-service
+    urls:
+      - name: prescription-service
+        url: /v3/api-docs/prescription-service
+      - name: pharmacy-service
+        url: /v3/api-docs/pharmacy-service
+      - name: drug-catalog-service
+        url: /v3/api-docs/drug-catalog-service
+      - name: stock-service
+        url: /v3/api-docs/stock-service
+      - name: reservation-service
+        url: /v3/api-docs/reservation-service
+      - name: notification-service
+        url: /v3/api-docs/notification-service
+
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/,http://127.0.0.1:8762/eureka/}
+    # liste des instances rafraîchie souvent : une 2e instance est utilisée quelques secondes après son démarrage
+    registry-fetch-interval-seconds: 5
   instance:
-    prefer-ip-address: true
+    prefer-ip-address: false
+    hostname: ${EUREKA_INSTANCE_HOST:localhost}
+    instance-id: ${spring.application.name}:${server.port}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,gateway
+        include: health,info,metrics,gateway
+  endpoint:
+    health:
+      show-details: always
+
+info:
+  app:
+    name: API Gateway
+    description: Point d'accès unique Pharmap (routage, load balancing, circuit breaker, Swagger unifié)
