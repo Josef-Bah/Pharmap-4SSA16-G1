@@ -27,8 +27,8 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 
 | Composant | Technologie | Port |
 |---|---|---|
-| API Gateway | Spring Cloud Gateway | 8080 |
-| Eureka | Spring Cloud Netflix Eureka | 8761 |
+| API Gateway ([README](Backend/api-gateway/README.md)) | Spring Cloud Gateway · LoadBalancer · Resilience4j | 8080 |
+| Eureka, 2 instances répliquées ([README](Backend/eureka-server/README.md)) | Spring Cloud Netflix Eureka | 8761 / 8762 |
 | Config Server | Spring Cloud Config | 8888 |
 | Keycloak | Keycloak 26 | 8180 |
 | RabbitMQ | RabbitMQ 3.13 | 5672 / 15672 |
