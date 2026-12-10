@@ -10,8 +10,27 @@ spring:
     username: sa
     password:
   jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
       ddl-auto: create-drop
 eureka:
   client:
     enabled: false
+management:
+  health:
+    rabbit:
+      enabled: false
+pharmap:
+  messaging:
+    enabled: false
+  scheduling:
+    enabled: false
+  integration:
+    validate-references: true
+  clients:
+    drug-catalog:
+      url: http://localhost:1
+    pharmacy:
+      url: http://localhost:1
+    stock:
+      url: http://localhost:1
