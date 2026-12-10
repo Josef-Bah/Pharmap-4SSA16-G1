@@ -37,3 +37,33 @@ Example request:
 ```
 
 An unavailable offer is returned with HTTP 200 and `"available": false`; Candidature then rejects a new application with HTTP 409. Swagger UI is at `http://localhost:8091/swagger-ui.html`; through the Gateway use `http://localhost:18080/swagger-ui.html` and select `JOB`.
+
+## RabbitMQ workshop
+
+Start RabbitMQ locally on its default AMQP port (`5672`). Creating an offer publishes the
+persistent message `Nouvelle offre disponible : <nom>` to the durable `jobQueue`. The
+`candidat-service` declares the same queue and consumes/logs the message; if it is stopped,
+RabbitMQ keeps the message until the consumer returns.
+
+RabbitMQ Management is available at `http://localhost:15672`. Screenshots for the
+publish-while-consumer-is-stopped and consume-after-restart tests are linked from the
+[project README](../../README.md#atelier-rabbitmq-et-homework-stock).
+
+### Persistence test
+
+1. Start `candidat-service` once so RabbitMQ declares `jobQueue`, then stop that service.
+2. Create an offer through `POST http://localhost:8091/api/jobs`, for example:
+
+   ```json
+   {
+     "name": "Offre Démo RabbitMQ",
+     "description": "Vérification de la file durable",
+     "available": true,
+     "date": "2026-12-10"
+   }
+   ```
+
+3. In Management, `jobQueue` must show `Ready = 1`; the queue is durable and the message is
+   persistent.
+4. Restart `candidat-service`: its log reports the received offer, and Management shows
+   `Ready = 0`, `Unacked = 0`, and one active consumer.

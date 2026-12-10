@@ -80,4 +80,20 @@ public final class StockDtos {
                     s.needsAttention().stream().map(StockItemResponse::from).toList());
         }
     }
+
+    @Schema(description = "Vérification de disponibilité d'un médicament dans une pharmacie")
+    public record AvailabilityCheckRequest(
+            @NotNull(message = "pharmacyId est obligatoire") @Positive(message = "pharmacyId doit être positif") Long pharmacyId,
+            @NotNull(message = "drugId est obligatoire") @Positive(message = "drugId doit être positif") Long drugId,
+            @NotNull(message = "quantity est obligatoire") @Min(value = 1, message = "quantity doit être >= 1") Integer quantity) {
+    }
+
+    @Schema(description = "Décision de disponibilité sans blocage de stock")
+    public record AvailabilityCheckResponse(long pharmacyId, long drugId, int requestedQuantity,
+                                            int availableQuantity, boolean sufficient) {
+        public static AvailabilityCheckResponse from(StockService.AvailabilityCheck check) {
+            return new AvailabilityCheckResponse(check.pharmacyId(), check.drugId(), check.requestedQuantity(),
+                    check.availableQuantity(), check.sufficient());
+        }
+    }
 }

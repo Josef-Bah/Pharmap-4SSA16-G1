@@ -80,6 +80,26 @@ class StockControllerTest {
     }
 
     @Test
+    void checkAvailabilityReturnsThePurchaseDecision() throws Exception {
+        when(service.checkAvailability(1L, 10L, 4))
+                .thenReturn(new StockService.AvailabilityCheck(1, 10, 4, 6, true));
+
+        mvc.perform(post("/api/stocks/check-availability").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pharmacyId\":1,\"drugId\":10,\"quantity\":4}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableQuantity").value(6))
+                .andExpect(jsonPath("$.sufficient").value(true));
+    }
+
+    @Test
+    void checkAvailabilityRejectsAZeroRequestedQuantity() throws Exception {
+        mvc.perform(post("/api/stocks/check-availability").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pharmacyId\":1,\"drugId\":10,\"quantity\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.quantity").exists());
+    }
+
+    @Test
     void searchWithANonNumericDrugIdIsABadRequest() throws Exception {
         mvc.perform(get("/api/stocks").param("drugId", "abc"))
                 .andExpect(status().isBadRequest());

@@ -57,6 +57,30 @@ class ReferenceCheckerTest {
 
     @Test
     @Order(2)
+    void availableStockSearchCallsOnlyTheDrugCatalog() {
+        clearInvocations(pharmacies, drugs);
+        when(drugs.getDrug(10L)).thenReturn(Map.of("id", 10));
+
+        stock.findAvailable(10, 1);
+
+        verify(drugs).getDrug(10L);
+        verify(pharmacies, never()).getPharmacy(anyLong());
+    }
+
+    @Test
+    @Order(3)
+    void pharmacyInventoryCallsOnlyThePharmacyService() {
+        clearInvocations(pharmacies, drugs);
+        when(pharmacies.getPharmacy(1L)).thenReturn(Map.of("id", 1));
+
+        stock.findByPharmacy(1, null);
+
+        verify(pharmacies).getPharmacy(1L);
+        verify(drugs, never()).getDrug(anyLong());
+    }
+
+    @Test
+    @Order(4)
     void aMissingPharmacyIsA404AndNotAFailureOfTheService() {
         when(pharmacies.getPharmacy(anyLong())).thenThrow(notFound());
 
@@ -66,7 +90,7 @@ class ReferenceCheckerTest {
     }
 
     @Test
-    @Order(3)
+    @Order(5)
     void aMissingDrugIsA404() {
         when(pharmacies.getPharmacy(anyLong())).thenReturn(Map.of("id", 3));
         when(drugs.getDrug(anyLong())).thenThrow(notFound());
@@ -77,7 +101,22 @@ class ReferenceCheckerTest {
     }
 
     @Test
-    @Order(4)
+    @Order(6)
+    void purchaseAvailabilityCheckCallsBothReferenceServices() {
+        clearInvocations(pharmacies, drugs);
+        when(pharmacies.getPharmacy(8L)).thenReturn(Map.of("id", 8));
+        when(drugs.getDrug(80L)).thenReturn(Map.of("id", 80));
+
+        var result = stock.checkAvailability(8, 80, 2);
+
+        assertThat(result.availableQuantity()).isZero();
+        assertThat(result.sufficient()).isFalse();
+        verify(pharmacies).getPharmacy(8L);
+        verify(drugs).getDrug(80L);
+    }
+
+    @Test
+    @Order(7)
     void aDownServiceIsA503AndNothingIsWritten() {
         when(drugs.getDrug(anyLong())).thenReturn(Map.of("id", 10));
         when(pharmacies.getPharmacy(anyLong())).thenThrow(new IllegalStateException("connection refused"));
@@ -88,7 +127,7 @@ class ReferenceCheckerTest {
     }
 
     @Test
-    @Order(5)
+    @Order(8)
     void afterRepeatedFailuresTheCircuitOpensAndCallsAreShortCircuited() {
         when(pharmacies.getPharmacy(anyLong())).thenThrow(new IllegalStateException("connection refused"));
         for (int i = 0; i < 8; i++) {

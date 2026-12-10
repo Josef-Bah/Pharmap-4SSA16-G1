@@ -205,6 +205,31 @@ class StockServiceTest {
     }
 
     @Test
+    void availabilityCheckUsesOnlyUnreservedUnitsAndDoesNotCreateAHold() {
+        stock.updateStock(PHARMACY, DRUG, 10, null);
+        stock.hold(hold(100, 4));
+
+        var sufficient = stock.checkAvailability(PHARMACY, DRUG, 6);
+        var insufficient = stock.checkAvailability(PHARMACY, DRUG, 7);
+
+        assertThat(sufficient.availableQuantity()).isEqualTo(6);
+        assertThat(sufficient.sufficient()).isTrue();
+        assertThat(insufficient.availableQuantity()).isEqualTo(6);
+        assertThat(insufficient.sufficient()).isFalse();
+        assertThat(holds.count()).isEqualTo(1);
+        assertThat(items.findAll().get(0).getReservedQuantity()).isEqualTo(4);
+    }
+
+    @Test
+    void availabilityCheckForMissingStockReturnsZeroWithoutCreatingAnItem() {
+        var check = stock.checkAvailability(PHARMACY, DRUG, 1);
+
+        assertThat(check.availableQuantity()).isZero();
+        assertThat(check.sufficient()).isFalse();
+        assertThat(items.count()).isZero();
+    }
+
+    @Test
     void holdOnAnUnknownStockIsNotFound() {
         assertThatThrownBy(() -> stock.hold(hold(100, 1)))
                 .isInstanceOf(StockErrors.StockNotFound.class);

@@ -102,12 +102,38 @@ classDiagram
 | GET | `/api/stocks?drugId=&minQuantity=` | 200, 400 | Pharmacies ayant le médicament, les mieux fournies d'abord | public |
 | GET | `/api/stocks/pharmacy/{pharmacyId}?level=` | 200, 400 | Stock d'une pharmacie (filtre OUT_OF_STOCK, LOW, AVAILABLE) | PHARMACIST |
 | GET | `/api/stocks/pharmacy/{pharmacyId}/summary` | 200 | Tableau de bord : ruptures, stocks bas, articles à traiter | PHARMACIST |
+| POST | `/api/stocks/check-availability` | 200, 400, 404, 503 | Vérifier une quantité avant achat, sans bloquer le stock | public |
 | PUT | `/api/stocks/{pharmacyId}/{drugId}` | 200, 400, 404, 409, 503 | Fixer la quantité (crée l'article si besoin) | PHARMACIST |
 | DELETE | `/api/stocks/{id}` | 204, 404, 409 | Supprimer un article sans réservation ni mouvement; l'historique est conservé | PHARMACIST |
 | POST | `/api/stocks/hold` | 200, 400, 404, 409 | Bloquer des unités (idempotent sur reservationId) | interne (Reservation) |
 | POST | `/api/stocks/release` | 200, 400, 404, 409 | Libérer un blocage (idempotent) | interne (Reservation) |
 | POST | `/api/stocks/confirm` | 200, 400, 404, 409 | Confirmer le retrait en pharmacie | interne (Reservation) |
 | GET | `/api/stocks/{id}/movements?limit=` | 200, 404 | Historique des mouvements d'un article | PHARMACIST |
+
+Exemple de vérification avant achat :
+
+```http
+POST /api/stocks/check-availability
+Content-Type: application/json
+
+{"pharmacyId": 1, "drugId": 10, "quantity": 2}
+```
+
+Le résultat contient `availableQuantity` (unités non réservées) et `sufficient`. Cette
+vérification est sans effet de bord : elle ne crée pas de réservation; `reservation-service`
+utilise ensuite `/hold` pour bloquer atomiquement la quantité.
+
+### Homework — communications synchrones
+
+| Fonction métier Stock | Appels synchrones | Résultat |
+|---|---|---|
+| Rechercher les pharmacies qui peuvent fournir un médicament (`GET /api/stocks?drugId=`) | Drug Catalog | Refuse les références de médicament inconnues avant la recherche locale |
+| Consulter l'inventaire d'une pharmacie (`GET /api/stocks/pharmacy/{id}`) | Pharmacy | Vérifie la pharmacie avant de retourner son inventaire |
+| Mettre à jour un article (`PUT /api/stocks/{pharmacyId}/{drugId}`) | Pharmacy + Drug Catalog | N'enregistre jamais de stock pour des références invalides |
+| Vérifier une demande d'achat (`POST /api/stocks/check-availability`) | Pharmacy + Drug Catalog | Valide les deux références puis compare la quantité demandée à la quantité réellement disponible |
+
+Chaque appel OpenFeign est protégé par Resilience4j : un 404 distant devient un 404 métier;
+un timeout ou une panne devient 503 et n'écrit aucune donnée.
 
 ### Événements
 
@@ -120,6 +146,21 @@ classDiagram
 | consomme | `reservation.expired` | Libérer la quantité bloquée (réservation non retirée) |
 
 Exemple de charge utile : `{ "type": "stock.replenished", "pharmacyId": 1, "drugId": 10, "available": 8, "lowStockThreshold": 5 }`
+
+### Homework — trois scénarios asynchrones
+
+1. **Retour en stock** : l'approvisionnement ou la libération d'une réservation fait passer la
+   disponibilité de zéro à une valeur positive; `stock.replenished` permet au service de
+   notification d'alerter les patients abonnés.
+2. **Réapprovisionnement préventif** : le franchissement à la baisse du seuil produit
+   `stock.low`, pour que les notifications/tableaux de bord signalent une action au pharmacien.
+3. **Rupture** : la dernière unité disponible réservée produit `stock.out`, afin de retirer
+   l'offre des résultats de recherche et d'informer les systèmes abonnés.
+
+Ces transitions sont écrites dans l'outbox dans la même transaction que le stock. Le relais
+les publie en ordre vers RabbitMQ; si le broker est indisponible, elles restent en attente.
+En sens inverse, `reservation.cancelled` et `reservation.expired` libèrent les unités retenues;
+un mécanisme d'expiration planifié protège aussi le stock si un événement ne parvient jamais.
 
 ## Interactions
 - **Appelle (OpenFeign)** : `pharmacy-service` (vérifier qu'une pharmacie existe) ; `drug-catalog-service` (vérifier qu'un médicament existe)
@@ -182,7 +223,7 @@ Le profil `xampp` crée la base `pharmap_stock` et ses tables au premier démarr
 ### Tests
 
 ```bash
-./mvnw test    # 56 tests, sans XAMPP ni RabbitMQ (H2 en mémoire)
+./mvnw test    # sans XAMPP ni RabbitMQ (H2 en mémoire)
 ```
 
 Ils couvrent notamment : aucune sur-réservation avec 25 blocages simultanés sur 10 unités, blocages rejoués sans effet, codes HTTP du contrat, circuit breaker qui s'ouvre quand un service est en panne, événements conservés quand le broker est indisponible.

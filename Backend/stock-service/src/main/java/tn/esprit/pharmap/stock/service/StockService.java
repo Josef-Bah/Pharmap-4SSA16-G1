@@ -59,6 +59,11 @@ public class StockService {
                                long availableUnits, int outOfStock, int lowStock, List<StockItem> needsAttention) {
     }
 
+    /** Résultat d'une vérification de disponibilité destinée au parcours d'achat. */
+    public record AvailabilityCheck(long pharmacyId, long drugId, int requestedQuantity, int availableQuantity,
+                                    boolean sufficient) {
+    }
+
     private final StockItemRepository items;
     private final StockMovementRepository movements;
     private final StockHoldRepository holds;
@@ -90,12 +95,28 @@ public class StockService {
 
     /** Pharmacies ayant au moins {@code minQuantity} unités réservables du médicament, les mieux fournies d'abord. */
     public List<StockItem> findAvailable(long drugId, int minQuantity) {
+        references.assertDrugExists(drugId);
         return items.findAvailableByDrug(drugId, Math.max(1, minQuantity));
     }
 
     public List<StockItem> findByPharmacy(long pharmacyId, StockLevel levelFilter) {
+        references.assertPharmacyExists(pharmacyId);
         List<StockItem> all = items.findByPharmacyIdOrderByDrugIdAsc(pharmacyId);
         return levelFilter == null ? all : all.stream().filter(i -> i.level() == levelFilter).toList();
+    }
+
+    /**
+     * Vérifie une demande d'achat sans créer de blocage. Les références sont vérifiées dans
+     * leurs services propriétaires avant d'utiliser la disponibilité locale.
+     */
+    public AvailabilityCheck checkAvailability(long pharmacyId, long drugId, int requestedQuantity) {
+        references.assertPharmacyExists(pharmacyId);
+        references.assertDrugExists(drugId);
+        int available = items.findByPharmacyIdAndDrugId(pharmacyId, drugId)
+                .map(StockItem::available)
+                .orElse(0);
+        return new AvailabilityCheck(pharmacyId, drugId, requestedQuantity, available,
+                available >= requestedQuantity);
     }
 
     public StockSummary summarize(long pharmacyId) {

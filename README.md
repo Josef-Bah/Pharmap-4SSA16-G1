@@ -72,6 +72,30 @@ Les deux tableaux confirment la réplication des deux nœuds Eureka et des deux 
 
 ![Actuator requêtes HTTP](Documentation/Captures/actuator-http-requests.png)
 
+## Atelier RabbitMQ et homework Stock
+
+`job-service` publie `Nouvelle offre disponible : <nom>` vers la file durable `jobQueue`;
+`candidat-service` consomme la notification et l'écrit dans ses logs. Les captures montrent
+un message conservé quand le consommateur est arrêté, puis consommé après son redémarrage.
+
+### File `jobQueue` en attente du consommateur
+
+![RabbitMQ jobQueue avec un message prêt](Documentation/Captures/rabbitmq-jobqueue-ready.png)
+
+### Création de l'offre (HTTP 201)
+
+![Création d'une offre depuis Swagger](Documentation/Captures/rabbitmq-job-created.png)
+
+### File après redémarrage du consommateur
+
+![RabbitMQ jobQueue après consommation](Documentation/Captures/rabbitmq-jobqueue-consumed.png)
+
+Le homework de **Mohamed Rayen Souayah — Stock Service** comprend quatre parcours synchrones
+(recherche par médicament, inventaire pharmacie, mise à jour contrôlée par deux services,
+vérification d'une quantité d'achat par deux services) et trois événements asynchrones
+(`stock.replenished`, `stock.low`, `stock.out`). Les contrats et scénarios sont détaillés dans
+[`Backend/stock-service/README.md`](Backend/stock-service/README.md).
+
 ## 4. Structure du dépôt
 
 ```

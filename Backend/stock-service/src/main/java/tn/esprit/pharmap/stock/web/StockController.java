@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.pharmap.stock.domain.StockLevel;
 import tn.esprit.pharmap.stock.service.StockService;
+import tn.esprit.pharmap.stock.web.dto.StockDtos.AvailabilityCheckRequest;
+import tn.esprit.pharmap.stock.web.dto.StockDtos.AvailabilityCheckResponse;
 import tn.esprit.pharmap.stock.service.StockService.HoldCommand;
 import tn.esprit.pharmap.stock.web.dto.StockDtos.HoldRequest;
 import tn.esprit.pharmap.stock.web.dto.StockDtos.HoldResponse;
@@ -45,6 +47,18 @@ public class StockController {
     public List<StockItemResponse> findAvailable(@RequestParam long drugId,
                                                  @RequestParam(defaultValue = "1") int minQuantity) {
         return stock.findAvailable(drugId, minQuantity).stream().map(StockItemResponse::from).toList();
+    }
+
+    @PostMapping("/check-availability")
+    @Operation(summary = "Vérifier une demande d'achat sans réserver",
+            description = "Valide pharmacie et médicament auprès de leurs services, puis compare la quantité demandée au stock réellement disponible.")
+    @ApiResponse(responseCode = "200", description = "Disponibilité calculée")
+    @ApiResponse(responseCode = "400", description = "Données invalides")
+    @ApiResponse(responseCode = "404", description = "Pharmacie ou médicament inconnu")
+    @ApiResponse(responseCode = "503", description = "Service dépendant indisponible")
+    public AvailabilityCheckResponse checkAvailability(@Valid @RequestBody AvailabilityCheckRequest request) {
+        return AvailabilityCheckResponse.from(
+                stock.checkAvailability(request.pharmacyId(), request.drugId(), request.quantity()));
     }
 
     @GetMapping("/pharmacy/{pharmacyId}")

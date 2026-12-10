@@ -43,3 +43,11 @@ Example request:
 
 Swagger UI is at `http://localhost:8090/swagger-ui.html`; through the Gateway use `http://localhost:18080/swagger-ui.html` and select `CANDIDAT`.
 Candidate email addresses must be unique; reusing one returns HTTP 409.
+
+## RabbitMQ workshop
+
+This service declares the durable `jobQueue` and consumes new-offer notifications published
+by `job-service`. The consumer writes each received notification to the application log.
+With RabbitMQ running locally on `5672`, messages published while this service is stopped
+remain queued and are consumed after it restarts. See the [project README](../../README.md#atelier-rabbitmq-et-homework-stock)
+for the test sequence and screenshots.

@@ -6,13 +6,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import tn.esprit.pharmap.job.messaging.JobNotificationPublisher;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.Mockito.verify;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -21,6 +24,9 @@ class JobApiTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @MockitoBean
+    private JobNotificationPublisher notifications;
 
     @Test
     void jobEndpointReturnsTheContractExpectedByCandidature() throws Exception {
@@ -34,6 +40,8 @@ class JobApiTest {
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.available").value(true))
                 .andReturn();
+
+        verify(notifications).publishNewJob("Développeuse");
 
         mvc.perform(get(created.getResponse().getHeader("Location")))
                 .andExpect(status().isOk())

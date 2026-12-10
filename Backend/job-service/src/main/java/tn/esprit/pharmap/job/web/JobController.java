@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tn.esprit.pharmap.job.domain.Job;
+import tn.esprit.pharmap.job.messaging.JobNotificationPublisher;
 import tn.esprit.pharmap.job.repository.JobRepository;
 
 import java.net.URI;
@@ -32,9 +33,11 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 public class JobController {
 
     private final JobRepository jobs;
+    private final JobNotificationPublisher notifications;
 
-    public JobController(JobRepository jobs) {
+    public JobController(JobRepository jobs, JobNotificationPublisher notifications) {
         this.jobs = jobs;
+        this.notifications = notifications;
     }
 
     @GetMapping
@@ -53,6 +56,7 @@ public class JobController {
     @Operation(summary = "Créer une offre d'emploi")
     public ResponseEntity<JobResponse> create(@Valid @RequestBody JobRequest request) {
         Job saved = jobs.save(new Job(request.name(), request.description(), request.available(), request.date()));
+        notifications.publishNewJob(saved.getName());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
                 .buildAndExpand(saved.getId()).toUri();
         return ResponseEntity.created(location).body(JobResponse.from(saved));
