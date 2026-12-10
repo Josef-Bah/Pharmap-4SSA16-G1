@@ -1,5 +1,12 @@
+# Eureka Server : annuaire des microservices Pharmap.
+#  - sans profil : une seule instance sur 8761 (développement simple)
+#  - profils peer1 + peer2 : deux instances (8761 et 8762) qui se répliquent
+#    leurs registres ; chaque microservice est donc visible sur les deux tableaux de bord.
+#    IntelliJ : Run configuration > Active profiles = peer1 (puis une 2e configuration avec peer2)
+#    Ligne de commande : java -jar eureka-server.jar --spring.profiles.active=peer1
+
 server:
-  port: 8761
+  port: ${SERVER_PORT:8761}
 
 spring:
   application:
@@ -13,9 +20,60 @@ eureka:
     fetch-registry: false
   server:
     enable-self-preservation: false
+    # démarrage plus rapide quand le pair n'a encore rien à répliquer
+    wait-time-in-ms-when-sync-empty: 0
+    eviction-interval-timer-in-ms: 10000
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: Eureka Server
+    description: Annuaire des microservices Pharmap
+
+---
+# Instance 1. Eureka ne réplique pas vers une URL dont l'hôte est le sien :
+# peer1 s'appelle "localhost" et voit son pair sous "127.0.0.1" (et inversement).
+spring:
+  config:
+    activate:
+      on-profile: peer1
+server:
+  port: 8761
+eureka:
+  instance:
+    hostname: localhost
+    instance-id: eureka-server:8761
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://127.0.0.1:8762/eureka/
+
+---
+# Instance 2
+spring:
+  config:
+    activate:
+      on-profile: peer2
+server:
+  port: 8762
+eureka:
+  instance:
+    hostname: 127.0.0.1
+    instance-id: eureka-server:8762
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka/

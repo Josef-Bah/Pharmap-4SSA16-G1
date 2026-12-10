@@ -1,5 +1,7 @@
 server:
   port: ${SERVER_PORT:8084}
+  # derrière la gateway : Swagger et les liens utilisent l'adresse de la gateway (en-têtes X-Forwarded-*)
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -18,7 +20,7 @@ spring:
     open-in-view: false
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
-    port: 5672
+    port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
 
@@ -28,7 +30,8 @@ eureka:
     register-with-eureka: true
     fetch-registry: true
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+      # les deux instances d'Eureka (profils peer1 / peer2) ; si une tombe, l'autre suffit
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/,http://127.0.0.1:8762/eureka/}
     healthcheck:
       enabled: true
   instance:
