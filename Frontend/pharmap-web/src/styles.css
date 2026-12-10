@@ -1,1 +1,45 @@
-/* You can add global styles to this file, and also import other style files */
+:root { --green: #13836b; --green-dark: #0d6352; --bg: #f4f7f6; --text: #1d2b28; --muted: #5f6f6b; --red: #c0392b; --border: #d9e2df; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+a { color: var(--green); text-decoration: none; }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 32px; background: var(--green); color: #fff; }
+.brand { display: flex; align-items: center; gap: 10px; color: #fff; }
+.brand h1 { font-size: 22px; margin: 0; }
+.logo { background: #fff; color: var(--green); border-radius: 8px; width: 32px; height: 32px; display: grid; place-items: center; font-weight: bold; }
+.topbar nav a { color: #e3f4ef; margin-left: 22px; font-weight: 600; padding-bottom: 4px; }
+.topbar nav a.active { color: #fff; border-bottom: 2px solid #fff; }
+.container { max-width: 1180px; margin: 24px auto; padding: 0 24px; }
+.footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px; }
+h1 { font-size: 26px; margin: 0 0 16px; } h2 { font-size: 19px; margin: 0 0 12px; } h3 { font-size: 15px; margin: 16px 0 8px; }
+.hero { background: #fff; border-radius: 14px; padding: 40px; border: 1px solid var(--border); margin-bottom: 20px; }
+.hero h1 { font-size: 32px; } .hero p { color: var(--muted); max-width: 640px; font-size: 17px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; }
+.two-cols { display: grid; grid-template-columns: 420px 1fr; gap: 22px; align-items: start; }
+label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+input, select { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: #fff; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.line { display: grid; grid-template-columns: 1fr 64px 1fr 32px; gap: 6px; margin-bottom: 6px; }
+.line input, .line select { margin: 0; } .qty { text-align: center; }
+.toolbar { display: flex; gap: 14px; align-items: end; margin-bottom: 14px; } .toolbar label { margin: 0; min-width: 220px; }
+.btn { display: inline-block; background: var(--green); color: #fff; border: none; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; margin: 8px 8px 0 0; font-size: 14px; }
+.btn:hover { background: var(--green-dark); } .btn:disabled { opacity: .5; cursor: default; }
+.btn-outline { background: #fff; color: var(--green); border: 1px solid var(--green); } .btn-outline:hover { background: #e9f5f1; }
+.btn-danger { background: var(--red); } .btn-danger:hover { background: #962d22; }
+.btn-small { padding: 6px 11px; font-size: 13px; margin: 4px 6px 0 0; }
+.icon { border: none; background: #f1d6d3; color: var(--red); border-radius: 8px; cursor: pointer; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.muted { color: var(--muted); font-size: 13px; } .reason { color: var(--red); font-size: 14px; }
+.lines { margin: 8px 0; padding-left: 18px; }
+.panel { margin-top: 12px; background: #f6faf9; border-radius: 10px; padding: 12px; border: 1px dashed var(--border); }
+.alert { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-weight: 600; }
+.alert-ok { background: #ddf3ea; color: #0d6352; } .alert-ko { background: #fbe1de; color: #962d22; }
+.badge { padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+.badge-pending { background: #fff1cc; color: #8a6200; } .badge-validated { background: #d8f2e8; color: #0d6352; }
+.badge-rejected { background: #fbe1de; color: #962d22; } .badge-used { background: #dde7fb; color: #23468f; } .badge-expired { background: #e6e6e6; color: #555; }
+table { width: 100%; border-collapse: collapse; background: #fff; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: #eef4f2; font-size: 13px; color: var(--muted); }
+.list { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.total { font-weight: 700; } .ko { color: var(--red); } .reason-input { width: 160px; margin: 4px 0 0; padding: 6px; }

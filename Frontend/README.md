@@ -2,14 +2,27 @@
 
 Application web des trois rôles (patient, pharmacien, administrateur). Elle consomme **uniquement** l'API Gateway (`http://localhost:8080`) et authentifie les utilisateurs via **Keycloak** (`http://localhost:8180`).
 
-Projet créé en séance 4 (squelette vide) ; l'interface est développée à partir de la séance 5.
+Projet créé en séance 4. Premiers écrans réalisés : ordonnances (espace patient et espace pharmacien),
+branchés sur prescription-service à travers la gateway.
+
+| Écran | Route | Appels (via la gateway) |
+|---|---|---|
+| Accueil | `/` | — |
+| Espace patient | `/patient` | `GET /api/pharmacies`, `GET /api/drugs`, `POST /api/prescriptions`, `GET /api/prescriptions/me`, `GET /{id}/quote`, `/{id}/generics`, `/{id}/availability`, `DELETE /{id}` |
+| Espace pharmacien | `/pharmacien` | `GET /api/prescriptions/pharmacy/{id}?status=`, `PATCH /{id}/validate`, `PATCH /{id}/reject` |
+
+En développement, `proxy.conf.js` envoie `/api/**` à la gateway (`GATEWAY_URL`, par défaut `http://localhost:8080`) :
+le front ne connaît aucun port de microservice. Le patient est identifié par l'en-tête `X-Patient-Id`
+en attendant Keycloak.
+
+Tests : `npm test` (6 tests : composant racine, service API : en-tête patient, filtres, rejet, messages d'erreur).
 
 ## Lancer
 
 ```bash
 cd pharmap-web
 npm install
-npm start          # http://localhost:4200
+npm start          # http://localhost:4200  (GATEWAY_URL=http://localhost:8090 si la gateway n'est pas sur 8080)
 ```
 
 ## Écrans prévus

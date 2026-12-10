@@ -1,0 +1,115 @@
+<h1>Espace patient</h1>
+
+<div class="toolbar">
+  <label>Patient (X-Patient-Id)
+    <input [(ngModel)]="patientId" (change)="refresh()" />
+  </label>
+  <button class="btn btn-outline" (click)="refresh()">Actualiser</button>
+</div>
+
+@if (message(); as m) {
+  <div class="alert" [class.alert-ok]="m.ok" [class.alert-ko]="!m.ok">{{ m.text }}</div>
+}
+
+<div class="two-cols">
+  <section class="card">
+    <h2>Déposer une ordonnance</h2>
+    <label>Pharmacie
+      <select [(ngModel)]="pharmacyId">
+        @for (p of pharmacies(); track p.id) {
+          <option [ngValue]="p.id">{{ p.name }}{{ p.city ? ' · ' + p.city : '' }}</option>
+        }
+      </select>
+    </label>
+    <label>Médecin <input [(ngModel)]="doctorName" /></label>
+    <div class="row">
+      <label>Émise le <input type="date" [(ngModel)]="issueDate" /></label>
+      <label>Expire le <input type="date" [(ngModel)]="expiryDate" /></label>
+    </div>
+
+    <h3>Médicaments</h3>
+    @for (l of lines; track $index; let i = $index) {
+      <div class="line">
+        <select [(ngModel)]="l.drugId">
+          <option [ngValue]="null">Choisir…</option>
+          @for (d of drugs(); track d.id) {
+            <option [ngValue]="d.id">{{ drugLabel(d) }}</option>
+          }
+        </select>
+        <input type="number" min="1" max="50" [(ngModel)]="l.quantity" class="qty" title="Quantité" />
+        <input [(ngModel)]="l.posology" placeholder="Posologie" />
+        <button class="icon" (click)="removeLine(i)" [disabled]="lines.length === 1" title="Retirer">✕</button>
+      </div>
+    }
+    <button class="btn btn-outline" (click)="addLine()">+ Ajouter un médicament</button>
+    <button class="btn" (click)="submit()" [disabled]="loading()">Déposer</button>
+  </section>
+
+  <section>
+    <h2>Mes ordonnances</h2>
+    @for (p of prescriptions(); track p.id) {
+      <article class="card">
+        <header class="card-head">
+          <strong>Ordonnance n°{{ p.id }}</strong>
+          <app-status-badge [status]="p.status" />
+        </header>
+        <p class="muted">{{ pharmacyName(p.pharmacyId) }} · {{ p.doctorName }} · expire le {{ p.expiryDate | date: 'dd/MM/yyyy' }}</p>
+        @if (p.rejectionReason) { <p class="reason">Motif du rejet : {{ p.rejectionReason }}</p> }
+        <ul class="lines">
+          @for (l of p.lines; track l.id) {
+            <li>{{ l.drugName }} × {{ l.quantity }} <span class="muted">(réservé {{ l.reservedQuantity }}/{{ l.quantity }})</span></li>
+          }
+        </ul>
+        <div class="actions">
+          <button class="btn btn-small" (click)="show(p.id, 'quote')">Devis</button>
+          <button class="btn btn-small" (click)="show(p.id, 'generics')">Génériques</button>
+          <button class="btn btn-small" (click)="show(p.id, 'availability')">Disponibilité</button>
+          @if (p.status === 'PENDING' || p.status === 'VALIDATED') {
+            <button class="btn btn-small btn-danger" (click)="withdraw(p)">Retirer</button>
+          }
+        </div>
+
+        @if (panel()?.id === p.id) {
+          <div class="panel">
+            @if (quote(); as q) {
+              <table>
+                <tr><th>Médicament</th><th>Qté</th><th>Prix unitaire</th><th>Total</th></tr>
+                @for (l of q.lines; track l.drugId) {
+                  <tr><td>{{ l.drugName }}</td><td>{{ l.quantity }}</td><td>{{ l.unitPrice | number: '1.3-3' }}</td><td>{{ l.lineTotal | number: '1.3-3' }}</td></tr>
+                }
+                <tr class="total"><td colspan="3">Total</td><td>{{ q.total | number: '1.3-3' }} DT</td></tr>
+              </table>
+              @for (w of q.warnings; track w) { <p class="muted">⚠ {{ w }}</p> }
+            }
+            @if (generics(); as g) {
+              @for (s of g.suggestions; track s.prescribedDrugName) {
+                <p><strong>{{ s.prescribedDrugName }}</strong> ({{ s.prescribedUnitPrice | number: '1.3-3' }} DT)</p>
+                <ul>
+                  @for (o of s.options; track o.drugId) {
+                    <li>{{ o.drugName }} : {{ o.unitPrice | number: '1.3-3' }} DT, économie {{ o.totalSaving | number: '1.3-3' }} DT</li>
+                  } @empty { <li class="muted">Pas de générique moins cher.</li> }
+                </ul>
+              }
+              <p class="total">Économie maximale : {{ g.maxTotalSaving | number: '1.3-3' }} DT</p>
+            }
+            @if (availability(); as a) {
+              <p><strong>{{ a.targetPharmacyName }}</strong> : {{ a.linesAvailable }}/{{ a.linesTotal }} médicaments disponibles.</p>
+              <ul>
+                @for (l of a.lines; track l.drugName) {
+                  <li [class.ko]="!l.servedByTarget">{{ l.drugName }} : {{ l.availableAtTarget }} en stock pour {{ l.remainingToServe }} demandé(s)
+                    @if (!l.servedByTarget && l.alternatives.length) {
+                      — ailleurs : @for (alt of l.alternatives; track alt.name) { {{ alt.name }} ({{ alt.available }}) }
+                    }
+                  </li>
+                }
+              </ul>
+              <p class="muted">{{ a.advice }}</p>
+            }
+          </div>
+        }
+      </article>
+    } @empty {
+      <p class="muted">Aucune ordonnance pour {{ patientId }}.</p>
+    }
+  </section>
+</div>
