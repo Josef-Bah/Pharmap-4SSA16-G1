@@ -2,6 +2,8 @@ package tn.esprit.atelier3.candidature.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -31,6 +33,10 @@ public class Application {
 
     @Column(name = "application_date", nullable = false)
     private LocalDate applicationDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16, columnDefinition = "varchar(16) default 'PENDING'")
+    private ApplicationStatus status = ApplicationStatus.PENDING;
 
     protected Application() {
     }
@@ -75,5 +81,13 @@ public class Application {
 
     public void setApplicationDate(LocalDate applicationDate) {
         this.applicationDate = applicationDate;
+    }
+
+    public ApplicationStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(ApplicationStatus status) {
+        this.status = status;
     }
 }

@@ -4,6 +4,20 @@ server:
 spring:
   application:
     name: JOB
+  datasource:
+    url: ${JOB_DB_URL:jdbc:mysql://localhost:3306/jobdb}
+    username: ${JOB_DB_USERNAME:root}
+    password: ${JOB_DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
 
 eureka:
   client:

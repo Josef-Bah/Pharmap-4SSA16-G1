@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tn.esprit.atelier3.candidature.service.ApplicationService;
 import tn.esprit.atelier3.candidature.web.dto.ApplicationDetailsResponse;
+import tn.esprit.atelier3.candidature.web.dto.ApplicationDecisionRequest;
 import tn.esprit.atelier3.candidature.web.dto.ApplicationSummaryResponse;
 import tn.esprit.atelier3.candidature.web.dto.CreateApplicationRequest;
 import tn.esprit.atelier3.candidature.web.dto.UpdateApplicationRequest;
@@ -42,6 +44,18 @@ public class ApplicationController {
         return service.list(candidateId, jobId);
     }
 
+    @GetMapping("/candidate/{candidateId}")
+    @Operation(summary = "List a candidate's applications after validating the candidate")
+    public List<ApplicationSummaryResponse> forCandidate(@PathVariable Long candidateId) {
+        return service.forCandidate(candidateId);
+    }
+
+    @GetMapping("/job/{jobId}")
+    @Operation(summary = "List applications for a job after validating the job")
+    public List<ApplicationSummaryResponse> forJob(@PathVariable Long jobId) {
+        return service.forJob(jobId);
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Get an application enriched with its candidate and job")
     public ApplicationDetailsResponse get(@PathVariable Long id) {
@@ -62,6 +76,13 @@ public class ApplicationController {
     public ApplicationSummaryResponse update(@PathVariable Long id,
                                              @Valid @RequestBody UpdateApplicationRequest request) {
         return service.update(id, request);
+    }
+
+    @PatchMapping("/{id}/decision")
+    @Operation(summary = "Accept or reject a pending application")
+    public ApplicationSummaryResponse decide(@PathVariable Long id,
+                                             @Valid @RequestBody ApplicationDecisionRequest request) {
+        return service.decide(id, request);
     }
 
     @DeleteMapping("/{id}")

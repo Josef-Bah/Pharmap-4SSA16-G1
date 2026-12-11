@@ -14,8 +14,11 @@ import tn.esprit.atelier3.candidature.exception.RemoteBadGatewayException;
 import tn.esprit.atelier3.candidature.exception.RemoteResourceNotFoundException;
 import tn.esprit.atelier3.candidature.exception.RemoteServiceUnavailableException;
 import tn.esprit.atelier3.candidature.model.Application;
+import tn.esprit.atelier3.candidature.model.ApplicationStatus;
+import tn.esprit.atelier3.candidature.producer.ApplicationEventProducer;
 import tn.esprit.atelier3.candidature.repository.ApplicationRepository;
 import tn.esprit.atelier3.candidature.web.dto.ApplicationDetailsResponse;
+import tn.esprit.atelier3.candidature.web.dto.ApplicationDecisionRequest;
 import tn.esprit.atelier3.candidature.web.dto.ApplicationSummaryResponse;
 import tn.esprit.atelier3.candidature.web.dto.CreateApplicationRequest;
 import tn.esprit.atelier3.candidature.web.dto.UpdateApplicationRequest;
@@ -30,13 +33,15 @@ public class ApplicationService {
     private final ApplicationRepository repository;
     private final CandidatClient candidatClient;
     private final JobClient jobClient;
+    private final ApplicationEventProducer eventProducer;
     private final Clock clock;
 
     public ApplicationService(ApplicationRepository repository, CandidatClient candidatClient,
-                              JobClient jobClient, Clock clock) {
+                              JobClient jobClient, ApplicationEventProducer eventProducer, Clock clock) {
         this.repository = repository;
         this.candidatClient = candidatClient;
         this.jobClient = jobClient;
+        this.eventProducer = eventProducer;
         this.clock = clock;
     }
 
@@ -56,12 +61,29 @@ public class ApplicationService {
     }
 
     @Transactional(readOnly = true)
+    public List<ApplicationSummaryResponse> forCandidate(Long candidateId) {
+        fetchCandidate(candidateId);
+        return repository.findAllByCandidateIdOrderByIdAsc(candidateId).stream()
+                .map(ApplicationService::toSummary)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApplicationSummaryResponse> forJob(Long jobId) {
+        fetchJob(jobId);
+        return repository.findAllByJobIdOrderByIdAsc(jobId).stream()
+                .map(ApplicationService::toSummary)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public ApplicationDetailsResponse get(Long id) {
         Application application = find(id);
         CandidateDto candidate = fetchCandidate(application.getCandidateId());
         JobDto job = fetchJob(application.getJobId());
         return new ApplicationDetailsResponse(application.getId(), application.getCandidateId(),
-                application.getJobId(), application.getMotivation(), application.getApplicationDate(), candidate, job);
+                application.getJobId(), application.getMotivation(), application.getApplicationDate(),
+                application.getStatus(), candidate, job);
     }
 
     public ApplicationSummaryResponse create(CreateApplicationRequest request) {
@@ -81,7 +103,10 @@ public class ApplicationService {
 
         Application application = new Application(request.candidateId(), request.jobId(),
                 request.motivation().trim(), applicationDate);
-        return toSummary(repository.save(application));
+        Application saved = repository.save(application);
+        eventProducer.candidatureRecue("Nouvelle candidature #" + saved.getId()
+                + " reçue pour l'offre " + job.title() + " (candidat #" + saved.getCandidateId() + ").");
+        return toSummary(saved);
     }
 
     @Transactional
@@ -91,6 +116,23 @@ public class ApplicationService {
         application.setMotivation(request.motivation().trim());
         application.setApplicationDate(request.applicationDate());
         return toSummary(repository.save(application));
+    }
+
+    public ApplicationSummaryResponse decide(Long id, ApplicationDecisionRequest request) {
+        Application application = find(id);
+        if (application.getStatus() != ApplicationStatus.PENDING) {
+            throw new BusinessConflictException("Only pending applications can receive a decision");
+        }
+        if (request.status() == ApplicationStatus.PENDING) {
+            throw new BusinessConflictException("A decision must be ACCEPTED or REJECTED");
+        }
+
+        application.setStatus(request.status());
+        Application saved = repository.save(application);
+        eventProducer.decisionRendue("Décision " + saved.getStatus() + " pour la candidature #"
+                + saved.getId() + " du candidat #" + saved.getCandidateId()
+                + " (offre #" + saved.getJobId() + ").");
+        return toSummary(saved);
     }
 
     @Transactional
@@ -132,6 +174,7 @@ public class ApplicationService {
 
     private static ApplicationSummaryResponse toSummary(Application application) {
         return new ApplicationSummaryResponse(application.getId(), application.getCandidateId(),
-                application.getJobId(), application.getMotivation(), application.getApplicationDate());
+                application.getJobId(), application.getMotivation(), application.getApplicationDate(),
+                application.getStatus());
     }
 }

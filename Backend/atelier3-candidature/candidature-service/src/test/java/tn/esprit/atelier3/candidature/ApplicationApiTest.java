@@ -16,6 +16,8 @@ import tn.esprit.atelier3.candidature.client.JobDto;
 import tn.esprit.atelier3.candidature.exception.RemoteResourceNotFoundException;
 import tn.esprit.atelier3.candidature.exception.RemoteServiceUnavailableException;
 import tn.esprit.atelier3.candidature.model.Application;
+import tn.esprit.atelier3.candidature.model.ApplicationStatus;
+import tn.esprit.atelier3.candidature.producer.ApplicationEventProducer;
 import tn.esprit.atelier3.candidature.repository.ApplicationRepository;
 
 import java.time.LocalDate;
@@ -27,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -52,10 +55,13 @@ class ApplicationApiTest {
     @MockBean
     private JobClient jobClient;
 
+    @MockBean
+    private ApplicationEventProducer eventProducer;
+
     @BeforeEach
     void clean() {
         repository.deleteAll();
-        reset(candidatClient, jobClient);
+        reset(candidatClient, jobClient, eventProducer);
     }
 
     @Test
@@ -77,11 +83,14 @@ class ApplicationApiTest {
                 .andExpect(jsonPath("$.applicationDate").value(LocalDate.now().toString()))
                 .andReturn().getResponse().getContentAsString();
         long id = Long.parseLong(response.replaceAll("(?s).*\"id\":(\\d+).*", "$1"));
+        verify(eventProducer).candidatureRecue("Nouvelle candidature #" + id
+                + " reçue pour l'offre Java Developer (candidat #1).");
 
         mvc.perform(get(API + "/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.candidate.firstName").value("Amira"))
-                .andExpect(jsonPath("$.job.title").value("Java Developer"));
+                .andExpect(jsonPath("$.job.title").value("Java Developer"))
+                .andExpect(jsonPath("$.status").value("PENDING"));
     }
 
     @Test
@@ -165,6 +174,63 @@ class ApplicationApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
                 .andExpect(jsonPath("$[0].motivation").value("second"));
+    }
+
+    @Test
+    void listsCandidateApplicationsAfterValidatingOnlyCandidate() throws Exception {
+        when(candidatClient.getCandidate(1L))
+                .thenReturn(new CandidateDto(1L, "Amira", "Ben Salem", "amira@example.com", 8091));
+        repository.save(new Application(1L, 1L, "first", LocalDate.now()));
+
+        mvc.perform(get(API + "/candidate/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].status").value("PENDING"));
+
+        verify(candidatClient).getCandidate(1L);
+        verify(jobClient, never()).getJob(1L);
+    }
+
+    @Test
+    void listsJobApplicationsAfterValidatingOnlyJob() throws Exception {
+        when(jobClient.getJob(1L)).thenReturn(new JobDto(1L, "Java Developer", "Spring Boot", true));
+        repository.save(new Application(1L, 1L, "first", LocalDate.now()));
+
+        mvc.perform(get(API + "/job/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].jobId").value(1));
+
+        verify(jobClient).getJob(1L);
+        verify(candidatClient, never()).getCandidate(1L);
+    }
+
+    @Test
+    void decidesPendingApplicationAndPublishesDecision() throws Exception {
+        Application saved = repository.save(new Application(1L, 2L, "motivation", LocalDate.now()));
+
+        mvc.perform(patch(API + "/" + saved.getId() + "/decision")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACCEPTED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+        verify(eventProducer).decisionRendue("Décision ACCEPTED pour la candidature #" + saved.getId()
+                + " du candidat #1 (offre #2).");
+    }
+
+    @Test
+    void rejectsDecisionForAlreadyDecidedApplication() throws Exception {
+        Application application = new Application(1L, 2L, "motivation", LocalDate.now());
+        application.setStatus(ApplicationStatus.ACCEPTED);
+        Application saved = repository.save(application);
+
+        mvc.perform(patch(API + "/" + saved.getId() + "/decision")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"REJECTED\"}"))
+                .andExpect(status().isConflict());
+
+        verify(eventProducer, never()).decisionRendue(org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
