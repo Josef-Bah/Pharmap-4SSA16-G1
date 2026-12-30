@@ -21,7 +21,7 @@ spring:
           globalcors:
             cors-configurations:
               '[/**]':
-                allowedOrigins: "http://localhost:4200"
+                allowedOrigins: "${FRONT_URL:http://localhost:4200}"
                 allowedMethods: "*"
                 allowedHeaders: "*"
           routes:
@@ -56,6 +56,11 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8763/eureka/,http://localhost:8764/eureka/}
   instance:
     prefer-ip-address: true
+
+pharmap:
+  load-balancing:
+    # round-robin ou random (pour pharmacy-service)
+    strategy: ${LB_STRATEGY:round-robin}
 
 management:
   endpoints:

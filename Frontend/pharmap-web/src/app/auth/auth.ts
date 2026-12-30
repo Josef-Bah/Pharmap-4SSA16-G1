@@ -11,11 +11,7 @@ interface User {
 /** Session Keycloak de l'utilisateur. Le front ne voit jamais le mot de passe : il est saisi chez Keycloak. */
 @Injectable({ providedIn: 'root' })
 export class Auth {
-  private readonly keycloak = new Keycloak({
-    url: 'http://localhost:8180',
-    realm: 'pharmap',
-    clientId: 'pharmap-web',
-  });
+  private keycloak?: Keycloak;
   private ready: Promise<void> = Promise.resolve();
 
   readonly user = signal<User | null>(null);
@@ -26,22 +22,10 @@ export class Auth {
    * est dans l'URL ; sinon les pages publiques s'affichent tout de suite, même si Keycloak est arrêté.
    */
   init(): Promise<void> | void {
-    this.keycloak.onAuthSuccess = () => this.refreshUser();
-    this.keycloak.onAuthRefreshSuccess = () => this.refreshUser();
-    this.keycloak.onAuthLogout = () => this.refreshUser();
-    this.ready = this.keycloak
-      .init({
-        onLoad: 'check-sso',
-        pkceMethod: 'S256',
-        silentCheckSsoRedirectUri: `${location.origin}/silent-check-sso.html`,
-        silentCheckSsoFallback: false,
-        checkLoginIframe: false,
-        messageReceiveTimeout: 3000,
-      })
-      .then(
-        () => this.refreshUser(),
-        (error) => console.warn('Keycloak injoignable, navigation sans compte', error),
-      );
+    this.ready = this.connect().then(
+      () => this.refreshUser(),
+      (error) => console.warn('Keycloak injoignable, navigation sans compte', error),
+    );
     if (location.hash.includes('state=')) {
       return this.ready;
     }
@@ -54,16 +38,16 @@ export class Auth {
 
   async login(path = location.pathname + location.search): Promise<void> {
     await this.ready;
-    await this.keycloak.login({ redirectUri: location.origin + path });
+    await this.keycloak?.login({ redirectUri: location.origin + path });
   }
 
-  logout(): Promise<void> {
-    return this.keycloak.logout({ redirectUri: location.origin });
+  async logout(): Promise<void> {
+    await this.keycloak?.logout({ redirectUri: location.origin });
   }
 
   /** Jeton encore valable au moins 30 s, renouvelé si besoin ; undefined sans session. */
   async token(): Promise<string | undefined> {
-    if (!this.keycloak.authenticated) {
+    if (!this.keycloak?.authenticated) {
       return undefined;
     }
     try {
@@ -79,8 +63,23 @@ export class Auth {
     return this.user() !== null;
   }
 
+  private async connect(): Promise<void> {
+    const { keycloakUrl } = await (await fetch('/config.json')).json();
+    this.keycloak = new Keycloak({ url: keycloakUrl, realm: 'pharmap', clientId: 'pharmap-web' });
+    this.keycloak.onAuthRefreshSuccess = () => this.refreshUser();
+    this.keycloak.onAuthLogout = () => this.refreshUser();
+    await this.keycloak.init({
+      onLoad: 'check-sso',
+      pkceMethod: 'S256',
+      silentCheckSsoRedirectUri: `${location.origin}/silent-check-sso.html`,
+      silentCheckSsoFallback: false,
+      checkLoginIframe: false,
+      messageReceiveTimeout: 3000,
+    });
+  }
+
   private refreshUser(): void {
-    const claims = this.keycloak.authenticated ? this.keycloak.tokenParsed : undefined;
+    const claims = this.keycloak?.authenticated ? this.keycloak.tokenParsed : undefined;
     this.user.set(
       claims
         ? {

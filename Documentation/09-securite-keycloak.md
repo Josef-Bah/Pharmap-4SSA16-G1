@@ -68,6 +68,9 @@ Un service n'accepte un jeton que si son claim `iss` est exactement celui qu'il 
 - `issuer-uri` contient cette valeur, comparée au claim `iss`.
 - `jwk-set-uri` contient l'adresse interne `http://keycloak:8080/...`, où le service télécharge les clés publiques.
 
+Ailleurs que sur `localhost`, `PUBLIC_KEYCLOAK_URL` et `PUBLIC_FRONT_URL` (`.env`) règlent ensemble l'émetteur, les services, le front
+et les adresses de retour du realm.
+
 Il n'y a donc pas besoin de modifier le fichier `hosts` de Windows.
 
 ## Vérifier pendant la validation
@@ -99,17 +102,20 @@ $garde = '{"startDate":"2027-06-01","endDate":"2027-06-02"}'
 Pour montrer le contenu d'un jeton (`iss`, `realm_access.roles`, `pharmacyId`), coller le résultat de `Get-Token pharmacien` dans
 https://jwt.io : c'est un jeton de démonstration, valable cinq minutes.
 
-**Jeton dans RabbitMQ.** Dans la console RabbitMQ, créer une file, la lier à l'exchange `pharmap.events` avec la clé
+**Jeton dans RabbitMQ.** Après l'ajout d'une garde, la trace `AUDIT ... by pharmacien` ([8. Dockerisation](08-dockerisation.md)) donne l'auteur lu
+dans le jeton du message, une fois celui-ci validé. Pour voir le message lui-même, dans la console RabbitMQ, créer une file, la lier à l'exchange `pharmap.events` avec la clé
 `pharmacy.#`, puis ajouter une garde depuis le front. *Get messages* montre l'en-tête `Authorization`.
 
 ## Consommer un événement avec son jeton
 
-Le futur consommateur (`notification-service`) valide le jeton reçu comme n'importe quel autre, avec le `JwtDecoder` que Spring
+`DutyAuditListener`, dans `pharmacy-service`, montre le principe ; un autre service (`notification-service`) fera de même. Il valide le jeton reçu comme n'importe quel autre, avec le `JwtDecoder` que Spring
 crée à partir de la même configuration :
 
 ```java
 @RabbitListener(queues = "notification.duty")
-void onDutyChanged(DutyChanged event, @Header("Authorization") String authorization) {
+void onDutyChanged(DutyChanged event, Message message) {
+    // Pas de @Header String : au-delà de 1024 octets, RabbitMQ livre un LongString que Spring ne convertit pas
+    String authorization = message.getMessageProperties().getHeaders().get("Authorization").toString();
     Jwt jwt = jwtDecoder.decode(authorization.substring("Bearer ".length())); // signature, expiration, iss
     ...
 }

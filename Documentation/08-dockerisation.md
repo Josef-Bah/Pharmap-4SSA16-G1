@@ -1,7 +1,8 @@
 # 8. Dockerisation : `pharmacy-service`
 
 Périmètre actuel : `pharmacy-service` (MS1), l'infrastructure dont il a besoin et les écrans Pharmacies du front.
-Les autres microservices ne sont pas encore dockerisés ; seules leurs bases figurent dans `docker-compose.yml`.
+`docker-compose.equipe.yml` y ajoute `stock-service` et `drug-catalog-service`, construits depuis les branches de l'équipe, pour montrer
+la communication synchrone. `prescription-service`, `reservation-service` et `notification-service` ne sont pas encore dockerisés.
 
 ## Démarrer
 
@@ -35,7 +36,8 @@ dans `.env`, relancer la commande et ouvrir http://localhost:15673. Les conteneu
 | Ordre de lancement | `depends_on` avec `condition: service_healthy` : chaque étape attend que la précédente réponde vraiment |
 | Sécurité | `keycloak`, dont dépendent `pharmacy-service` et la Gateway |
 | Accès par la Gateway | `pharmacy-service` ne publie aucun port ; nginx transmet `/api` à la Gateway |
-| Communication asynchrone | Ajouter ou retirer une garde publie `pharmacy.duty.changed` sur l'exchange `pharmap.events` |
+| Communication synchrone | `stock-service` appelle `pharmacy-service` et `drug-catalog-service` par OpenFeign (`docker-compose.equipe.yml`) |
+| Communication asynchrone | Ajouter ou retirer une garde publie `pharmacy.duty.changed` sur l'exchange `pharmap.events` ; `DutyAuditListener` le consomme |
 | Plusieurs instances | 2 Eureka répliqués, 2 `pharmacy-service` |
 
 Ordre obtenu :
@@ -47,8 +49,39 @@ mysql-pharmacy, rabbitmq, keycloak, eureka-server-1
       -> api-gateway -> frontend
 ```
 
-La communication synchrone (OpenFeign) n'est pas démontrable avec ce seul service : MS1 est un service source, il est appelé
-par stock, prescription et reservation mais n'appelle personne (voir [4. Interactions](04-interactions.md)).
+MS1 est un service source : il est appelé par stock, prescription et reservation mais n'appelle personne
+(voir [4. Interactions](04-interactions.md)). La communication synchrone se montre donc avec un service appelant.
+
+## Communication synchrone avec les services de l'équipe
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.equipe.yml up -d --build frontend stock-service
+```
+
+Le code de l'équipe est lu sur GitHub à un commit fixé dans le fichier ; rien n'est copié ni modifié ici. Pour prendre une
+version plus récente, changer l'identifiant du commit.
+
+Avec `Get-Token` ([9. Sécurité](09-securite-keycloak.md)), créer un médicament, une seule fois (409 s'il existe déjà) :
+
+```powershell
+$h = @{ Authorization = "Bearer $(Get-Token admin)" }
+Invoke-RestMethod http://localhost:8085/api/drugs -Method Post -Headers $h -ContentType "application/json" -Body '{"brandName":"Doliprane","dci":"Paracetamol","form":"Comprime","dosage":"500 mg","laboratory":"Sanofi","requiresPrescription":false,"price":4.5}'
+```
+
+Puis fixer son stock et demander sa disponibilité, autant de fois que voulu :
+
+```powershell
+$h = @{ Authorization = "Bearer $(Get-Token admin)" }
+$drug = (Invoke-RestMethod http://localhost:8085/api/drugs) | Where-Object brandName -eq "Doliprane" | Select-Object -First 1
+Invoke-RestMethod "http://localhost:8085/api/stocks/1/$($drug.id)" -Method Put -Headers $h -ContentType "application/json" -Body '{"quantity":20}'
+Invoke-RestMethod http://localhost:8085/api/stocks/check-availability -Method Post -Headers $h -ContentType "application/json" -Body "{""pharmacyId"":1,""drugId"":$($drug.id),""quantity"":2}"
+```
+
+| Cas | Réponse de `stock-service` |
+|---|---|
+| Pharmacie et médicament existants | 200 |
+| `pharmacyId` 999 | 404 : `pharmacy-service` ne la connaît pas |
+| `docker stop pharmap-pharmacy-service-1 pharmap-pharmacy-service-2` | 503 : circuit breaker |
 
 ## Vérifier pendant la validation
 
@@ -59,6 +92,16 @@ par stock, prescription et reservation mais n'appelle personne (voir [4. Interac
 ```
 
 L'en-tête `X-Served-By` est ajouté par `pharmacy-service` et donne le nom de l'instance qui a répondu.
+
+**Load balancing (random).** Mettre `LB_STRATEGY=random` dans `.env`, puis `docker compose up -d --no-build api-gateway` : la même
+commande donne une suite irrégulière. Remettre `round-robin` ensuite.
+
+**Communication asynchrone.** Ajouter une garde depuis le front, puis lire la trace du consommateur (chaque événement est traité par une
+seule des deux instances) :
+
+```powershell
+docker compose logs pharmacy-service-1 pharmacy-service-2 | Select-String "AUDIT duty"
+```
 
 **Panne d'une instance.** Les lectures continuent sur l'autre : si la Gateway tombe sur l'instance arrêtée, elle réessaie
 (une seconde d'attente au plus par essai). Les écritures ne sont pas rejouées, pour ne rien créer en double :
@@ -95,8 +138,28 @@ docker compose build eureka-server-1 config-server pharmacy-service-1 api-gatewa
 docker compose push eureka-server-1 config-server pharmacy-service-1 api-gateway frontend
 ```
 
-Sur une autre machine (KillerCoda par exemple), `docker compose pull frontend --include-deps` puis
-`docker compose up -d --no-build frontend` utilisent les images publiées, avec le même `.env`.
+## Tester sur KillerCoda
+
+Dans *Playgrounds > Ubuntu*, tester d'abord une image seule, comme dans l'énoncé :
+
+```bash
+docker pull manel799/pharmap-eureka-server:1.2.0
+docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.2.0
+```
+
+Puis l'application complète, qui demande environ 4 Go de mémoire :
+
+```bash
+git clone -b pharmacy-service-manel-ouni https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git && cd Pharmap-4SSA16-G1
+cp .env.example .env
+```
+
+Dans `.env`, mettre `DOCKERHUB_USER=manel799`, puis dans `PUBLIC_FRONT_URL` et `PUBLIC_KEYCLOAK_URL` les adresses que
+KillerCoda donne aux ports 4200 et 8180 (*Traffic / Ports*), sans `/` final. Elles doivent être en place avant le premier démarrage :
+
+```bash
+docker compose pull frontend --include-deps && docker compose up -d --no-build frontend
+```
 
 ## Ajouter un autre microservice
 

@@ -22,6 +22,10 @@ spring:
     password: ${RABBITMQ_PASSWORD:guest}
     # Court délai : un broker injoignable ne doit pas bloquer une requête HTTP
     connection-timeout: 3s
+    listener:
+      simple:
+        # Un message illisible est écarté (et journalisé) au lieu d'être relivré sans fin
+        default-requeue-rejected: false
   security:
     oauth2:
       resourceserver:

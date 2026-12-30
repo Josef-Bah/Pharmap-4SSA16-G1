@@ -10,7 +10,9 @@ RUN npm run build
 
 # ---------- Étape 2 : fichiers statiques servis par nginx ----------
 FROM nginx:1.29-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Modèle : l'image nginx y remplace ${KEYCLOAK_URL} à chaque démarrage
+ENV KEYCLOAK_URL=http://localhost:8180 NGINX_ENVSUBST_FILTER=^KEYCLOAK_
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /build/dist/pharmap-web/browser /usr/share/nginx/html
 RUN mkdir -p /var/log/pharmap
 EXPOSE 80

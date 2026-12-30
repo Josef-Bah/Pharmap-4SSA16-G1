@@ -9,6 +9,11 @@ spring:
           # Jamais appelée : les tests fournissent leurs propres jetons
           issuer-uri: http://localhost:8180/realms/pharmap
           jwk-set-uri: http://localhost:8180/realms/pharmap/protocol/openid-connect/certs
+  rabbitmq:
+    listener:
+      simple:
+        # Pas de broker pendant les tests
+        auto-startup: false
   cloud:
     config:
       enabled: false
