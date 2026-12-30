@@ -87,6 +87,13 @@ class PharmacyApiTest {
                 .andExpect(jsonPath("$.names").isArray());
     }
 
+    @Test
+    void everyResponseNamesTheInstanceThatAnswered() throws Exception {
+        mvc.perform(get("/api/pharmacies"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Served-By", "pharmacy-test"));
+    }
+
     /** Creates a pharmacy through the API and returns its id. */
     private long create(String name, String city, double lat, double lng, String license) throws Exception {
         String response = json(post("/api/pharmacies"), pharmacyJson(name, city, lat, lng, license))

@@ -1,7 +1,10 @@
-<main class="home">
-  <h1>Pharmap</h1>
-  <p>Trouvez et réservez vos médicaments dans les pharmacies proches de vous.</p>
-  <p class="todo">Front-end en construction : l'interface sera développée à partir de la séance 5.</p>
+<header>
+  <h1><a routerLink="/pharmacies">Pharmap</a></h1>
+  <nav aria-label="Navigation principale">
+    <a routerLink="/pharmacies" routerLinkActive="active">Pharmacies</a>
+    <a routerLink="/load-balancing" routerLinkActive="active">Répartition de charge</a>
+  </nav>
+</header>
+<main>
+  <router-outlet />
 </main>
-
-<router-outlet />

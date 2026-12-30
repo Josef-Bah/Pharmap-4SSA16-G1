@@ -24,6 +24,8 @@ spring:
     connection-timeout: 3s
 
 pharmap:
+  # Nom de l'instance, renvoyé dans l'en-tête X-Served-By
+  instance-id: ${INSTANCE_ID:pharmacy-service:${server.port}}
   seed:
     # Jeu de données de démonstration (uniquement si la base est vide) ; SEED_DEMO_DATA=false pour le couper
     enabled: ${SEED_DEMO_DATA:true}

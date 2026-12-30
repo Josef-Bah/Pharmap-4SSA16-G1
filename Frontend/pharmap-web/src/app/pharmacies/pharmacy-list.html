@@ -1,0 +1,56 @@
+<div class="row between">
+  <h2>Pharmacies</h2>
+  <a class="button primary" routerLink="/pharmacies/new">Ajouter une pharmacie</a>
+</div>
+
+<form class="panel row" (ngSubmit)="search()">
+  <label>
+    Rechercher
+    <select name="mode" [(ngModel)]="mode">
+      <option value="all">par ville</option>
+      <option value="nearby">autour d'une position</option>
+      <option value="duty">de garde</option>
+    </select>
+  </label>
+  @switch (mode()) {
+    @case ('all') {
+      <label>Ville <input name="city" placeholder="Toutes les villes" [(ngModel)]="city" /></label>
+    }
+    @case ('nearby') {
+      <label>Latitude <input name="lat" type="number" step="any" required [(ngModel)]="lat" /></label>
+      <label>Longitude <input name="lng" type="number" step="any" required [(ngModel)]="lng" /></label>
+      <label>Rayon (km) <input name="radius" type="number" min="1" max="100" required [(ngModel)]="radius" /></label>
+    }
+    @case ('duty') {
+      <label>Date (vide : aujourd'hui) <input name="date" type="date" [(ngModel)]="date" /></label>
+    }
+  }
+  <button class="primary" type="submit" [disabled]="loading()">Rechercher</button>
+</form>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+} @else if (loading()) {
+  <p class="muted">Chargement…</p>
+} @else {
+  <div class="panel table-wrap">
+    <table>
+      <thead>
+        <tr><th>Nom</th><th>Ville</th><th>Adresse</th><th>Téléphone</th><th>Distance</th></tr>
+      </thead>
+      <tbody>
+        @for (p of pharmacies(); track p.id) {
+          <tr>
+            <td><a [routerLink]="['/pharmacies', p.id]">{{ p.name }}</a></td>
+            <td>{{ p.city }}</td>
+            <td>{{ p.address }}</td>
+            <td>{{ p.phone ?? '–' }}</td>
+            <td>{{ p.distanceKm === undefined ? '–' : p.distanceKm + ' km' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="muted">Aucune pharmacie ne correspond à cette recherche.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

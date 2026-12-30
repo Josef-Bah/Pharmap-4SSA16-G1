@@ -39,5 +39,6 @@ eureka:
   client:
     enabled: false
 pharmap:
+  instance-id: pharmacy-test
   seed:
     enabled: false

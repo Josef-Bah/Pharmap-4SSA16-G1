@@ -1,0 +1,36 @@
+<h2>Répartition de charge</h2>
+<section class="panel">
+  <p>
+    Envoie {{ calls }} requêtes successives à la Gateway, qui choisit à chaque fois une instance de
+    <code>pharmacy-service</code> parmi celles inscrites dans Eureka.
+  </p>
+  <button class="primary" type="button" [disabled]="running()" (click)="start()">
+    Lancer {{ calls }} requêtes
+  </button>
+</section>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (answers().length) {
+  <section class="panel table-wrap">
+    <h3>Requêtes traitées par instance</h3>
+    <table>
+      <thead><tr><th>Instance</th><th>Requêtes</th></tr></thead>
+      <tbody>
+        @for (t of totals(); track t[0]) {
+          <tr><td>{{ t[0] }}</td><td>{{ t[1] }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h3>Ordre des réponses</h3>
+    <ol>
+      @for (instance of answers(); track $index) {
+        <li>{{ instance }}</li>
+      }
+    </ol>
+  </section>
+}

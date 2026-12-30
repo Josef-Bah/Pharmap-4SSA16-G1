@@ -67,6 +67,7 @@ docker-compose.yml  bases de données, RabbitMQ, Keycloak
 | [5. API REST](Documentation/05-api-rest.md) | endpoints |
 | [6. Architecture technique](Documentation/06-architecture.md) | stack, sécurité, ports |
 | [7. Organisation, planning, risques](Documentation/07-organisation-planning-risques.md) | |
+| [8. Dockerisation](Documentation/08-dockerisation.md) | `pharmacy-service`, Docker Hub, load balancing |
 
 ## 6. Lancer le projet en local
 
@@ -133,7 +134,9 @@ Endpoints Actuator :
 
 **Port déjà utilisé ?** Chaque service lit son port dans la variable `SERVER_PORT` (ex. Oracle XE occupe souvent le 8080) : `SERVER_PORT=8088 ./mvnw spring-boot:run`. Mettre à jour le port du front en conséquence.
 
-La dockerisation complète (un seul `docker compose up` pour tout) est prévue en séance 9.
+### Avec Docker
+
+`docker compose up -d --build frontend` lance `pharmacy-service` (deux instances), sa base, RabbitMQ, les deux Eureka, le Config Server, la Gateway et le front (http://localhost:4200). Voir [Documentation/08-dockerisation.md](Documentation/08-dockerisation.md). Les autres microservices restent à dockeriser.
 
 ## 7. Organisation
 

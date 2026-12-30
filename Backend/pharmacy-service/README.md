@@ -126,6 +126,10 @@ cd Backend/pharmacy-service
 
 Le service démarre même sans Eureka, Config Server ni RabbitMQ (optionnels en local). Au premier démarrage sur une base **vide**, 8 pharmacies de démonstration (ids 1 à 8, horaires et gardes tournantes) sont créées ; `SEED_DEMO_DATA=false` désactive ce jeu de données.
 
+### Avec Docker
+
+Depuis la racine du dépôt, `docker compose up -d --build frontend` lance deux instances du service et tout ce dont elles dépendent. Chaque réponse porte l'en-tête `X-Served-By`, qui nomme l'instance (variable `INSTANCE_ID`). Détails : [`Documentation/08-dockerisation.md`](../../Documentation/08-dockerisation.md).
+
 ## Eureka et instances multiples
 
 `pharmacy-service` s'enregistre auprès des deux registres Eureka locaux (`8763` et `8764`). Les URL restent configurables avec `EUREKA_URL` (séparées par des virgules). Les deux instances Eureka se répliquent entre elles ; démarrer les deux permet donc de retrouver l'ensemble des microservices sur chacun des dashboards. La santé du service est exposée séparément par Actuator, sans laisser l'absence du Config Server optionnel modifier son statut d'enregistrement.
