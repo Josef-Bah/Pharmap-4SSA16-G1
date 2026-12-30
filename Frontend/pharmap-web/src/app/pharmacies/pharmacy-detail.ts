@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, input, numberAttribute, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, numberAttribute, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
+import { Auth } from '../auth/auth';
 import { Duty, errorMessage, OpeningHours, Pharmacy, PharmacyApi } from './pharmacy.api';
 
 const DAYS: Record<string, string> = {
@@ -30,6 +31,7 @@ export class PharmacyDetail implements OnInit {
 
   private readonly api = inject(PharmacyApi);
   private readonly router = inject(Router);
+  protected readonly auth = inject(Auth);
 
   protected readonly days = Object.entries(DAYS);
   protected readonly pharmacy = signal<Pharmacy | null>(null);
@@ -37,6 +39,8 @@ export class PharmacyDetail implements OnInit {
   protected readonly duties = signal<Duty[]>([]);
   protected readonly error = signal('');
   protected readonly confirmingDelete = signal(false);
+  /** Simple confort d'affichage : c'est le service qui refuse réellement une action interdite. */
+  protected readonly canManage = computed(() => this.auth.canManage(this.id()));
 
   protected readonly day = signal('MONDAY');
   protected readonly open = signal('08:30');

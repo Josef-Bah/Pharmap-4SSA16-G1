@@ -91,5 +91,11 @@ export function errorMessage(error: HttpErrorResponse): string {
   if (error.status === 0 || error.status >= 502) {
     return 'Le service est indisponible. Réessayez dans quelques instants.';
   }
+  if (error.status === 401) {
+    return 'Connectez-vous pour effectuer cette action.';
+  }
+  if (error.status === 403) {
+    return "Votre compte n'a pas le droit d'effectuer cette action.";
+  }
   return error.error?.message ?? `Erreur HTTP ${error.status}`;
 }

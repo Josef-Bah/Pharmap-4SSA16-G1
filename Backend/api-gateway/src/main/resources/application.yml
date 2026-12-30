@@ -6,6 +6,14 @@ spring:
     name: api-gateway
   config:
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Valeur exigée dans le claim iss : l'adresse publique de Keycloak
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          # Adresse où télécharger les clés publiques (différente dans Docker : http://keycloak:8080/...)
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
   cloud:
     gateway:
       server:

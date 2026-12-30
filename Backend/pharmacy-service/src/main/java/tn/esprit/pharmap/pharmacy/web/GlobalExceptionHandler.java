@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -53,6 +55,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         log.warn("Data integrity violation on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
         return build(HttpStatus.CONFLICT, "The request conflicts with existing data (e.g. duplicate license number)",
                 request.getRequestURI());
+    }
+
+    /** {@code @PreAuthorize} refused: the role is right but the pharmacy is not the caller's. */
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ApiError> denied(AccessDeniedException ex, HttpServletRequest request) {
+        String message = ex instanceof AuthorizationDeniedException ? "You can only manage your own pharmacy" : ex.getMessage();
+        return build(HttpStatus.FORBIDDEN, message, request.getRequestURI());
     }
 
     @ExceptionHandler(Exception.class)

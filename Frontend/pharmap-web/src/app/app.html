@@ -4,6 +4,14 @@
     <a routerLink="/pharmacies" routerLinkActive="active">Pharmacies</a>
     <a routerLink="/load-balancing" routerLinkActive="active">Répartition de charge</a>
   </nav>
+  <div class="account">
+    @if (auth.user(); as user) {
+      <span>{{ user.name }}</span>
+      <button type="button" (click)="auth.logout()">Se déconnecter</button>
+    } @else {
+      <button type="button" (click)="auth.login()">Se connecter</button>
+    }
+  </div>
 </header>
 <main>
   <router-outlet />

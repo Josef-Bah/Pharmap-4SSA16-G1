@@ -1,6 +1,6 @@
 # Pharmap - infrastructure et applications conteneurisées
 # Chaque membre lance UNIQUEMENT ce dont il a besoin, par exemple :
-#   docker compose up -d mysql-pharmacy rabbitmq      (service lancé depuis l'IDE)
+#   docker compose up -d mysql-pharmacy rabbitmq keycloak   (service lancé depuis l'IDE)
 #   docker compose up -d --build frontend             (pharmacy-service et tout ce dont il dépend)
 # Tout lancer :  docker compose up -d --build
 # Détails : Documentation/08-dockerisation.md
@@ -44,7 +44,7 @@ x-healthcheck: &spring-healthcheck
 x-pharmacy: &pharmacy-base
   <<: *spring-base
   build: ./Backend/pharmacy-service
-  image: ${DOCKERHUB_USER:-pharmap}/pharmap-pharmacy-service:${IMAGE_TAG:-1.0.0}
+  image: ${DOCKERHUB_USER:-pharmap}/pharmap-pharmacy-service:${IMAGE_TAG:-1.1.0}
   # Aucun port publié : le service n'est joignable que par la Gateway
   expose: ["8081"]
   volumes: ["pharmacy-logs:/app/logs"]
@@ -59,6 +59,7 @@ x-pharmacy-env: &pharmacy-env
   DB_USER: ${DB_USER:-pharmap}
   DB_PASSWORD: ${DB_PASSWORD:-pharmap}
   RABBITMQ_HOST: rabbitmq
+  KEYCLOAK_JWK_SET_URI: &jwk-set-uri http://keycloak:8080/realms/pharmap/protocol/openid-connect/certs
 
 x-pharmacy-deps: &pharmacy-deps
   mysql-pharmacy: { condition: service_healthy }
@@ -66,6 +67,7 @@ x-pharmacy-deps: &pharmacy-deps
   eureka-server-1: { condition: service_healthy }
   eureka-server-2: { condition: service_healthy }
   config-server: { condition: service_healthy }
+  keycloak: { condition: service_healthy }
 
 services:
   # ---------- Une base MySQL PAR microservice (aucune base partagée) ----------
@@ -147,23 +149,37 @@ services:
       - "${RABBITMQ_CONSOLE_PORT:-15672}:15672"   # console web (guest / guest)
     volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
 
-  # ---------- Sécurité (utilisée à partir de la séance 8) ----------
+  # ---------- Sécurité : realm pharmap importé au premier démarrage ----------
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     container_name: pharmap-keycloak
     restart: unless-stopped
-    command: ["start-dev"]
+    command: ["start-dev", "--import-realm"]
     environment:
+      # Claim iss toujours identique, que le jeton soit demandé depuis le PC ou depuis un conteneur
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
     ports: ["8180:8080"]
-    volumes: ["keycloak-data:/opt/keycloak/data"]
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/pharmap-realm.json:/opt/keycloak/data/import/pharmap-realm.json:ro
+    healthcheck:
+      # L'image ne contient ni curl ni wget : requête HTTP en bash sur le port de supervision
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+      start_interval: 3s
 
   # ---------- Registre Eureka : deux nœuds qui se répliquent ----------
   eureka-server-1:
     <<: *spring-base
     build: ./Backend/eureka-server
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.0.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.1.0}
     container_name: pharmap-eureka-server-1
     environment:
       <<: *spring-env
@@ -182,7 +198,7 @@ services:
   eureka-server-2:
     <<: *spring-base
     build: ./Backend/eureka-server
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.0.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.1.0}
     container_name: pharmap-eureka-server-2
     environment:
       <<: *spring-env
@@ -204,7 +220,7 @@ services:
   config-server:
     <<: *spring-base
     build: ./Backend/config-server
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-config-server:${IMAGE_TAG:-1.0.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-config-server:${IMAGE_TAG:-1.1.0}
     container_name: pharmap-config-server
     environment:
       <<: *spring-env
@@ -245,11 +261,12 @@ services:
   api-gateway:
     <<: *spring-base
     build: ./Backend/api-gateway
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-api-gateway:${IMAGE_TAG:-1.0.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-api-gateway:${IMAGE_TAG:-1.1.0}
     container_name: pharmap-api-gateway
     environment:
       <<: *spring-env
       CONFIG_SERVER_URL: http://config-server:8888
+      KEYCLOAK_JWK_SET_URI: *jwk-set-uri
       SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
       # Conserve l'hôte demandé : l'en-tête Location des créations pointe vers la Gateway, pas vers un conteneur
       SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_DEFAULT_FILTERS_0: PreserveHostHeader
@@ -263,6 +280,7 @@ services:
       eureka-server-1: { condition: service_healthy }
       eureka-server-2: { condition: service_healthy }
       config-server: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
       pharmacy-service-1: { condition: service_healthy }
       pharmacy-service-2: { condition: service_healthy }
     healthcheck:
@@ -272,7 +290,7 @@ services:
   # ---------- Front-end Angular (nginx) : n'appelle que la Gateway ----------
   frontend:
     build: ./Frontend/pharmap-web
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-web:${IMAGE_TAG:-1.0.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-web:${IMAGE_TAG:-1.1.0}
     container_name: pharmap-web
     restart: unless-stopped
     ports: ["4200:80"]

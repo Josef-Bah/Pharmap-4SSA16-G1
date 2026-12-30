@@ -18,6 +18,7 @@ Demander `frontend` suffit : Compose démarre toutes ses dépendances, dans l'or
 | http://localhost:4200 | Front Angular |
 | http://localhost:8085/api/pharmacies | API, par la Gateway |
 | http://localhost:8763 et http://localhost:8764 | Les deux nœuds Eureka |
+| http://localhost:8180 | Keycloak (admin / admin), voir [9. Sécurité](09-securite-keycloak.md) |
 | http://localhost:15672 | Console RabbitMQ (guest / guest), port réglable : voir ci-dessous |
 
 Si un RabbitMQ est déjà installé sur Windows, c'est lui qui répond sur `localhost:15672`. Mettre alors `RABBITMQ_CONSOLE_PORT=15673`
@@ -32,6 +33,7 @@ dans `.env`, relancer la commande et ouvrir http://localhost:15673. Les conteneu
 | Réseau commun | `pharmap_default`, créé par Compose ; les conteneurs se joignent par nom de service |
 | Un volume par image | `mysql-pharmacy-data`, `rabbitmq-data` pour les données ; `pharmacy-logs`, `eureka-logs`, `config-logs`, `gateway-logs`, `frontend-logs` pour les journaux |
 | Ordre de lancement | `depends_on` avec `condition: service_healthy` : chaque étape attend que la précédente réponde vraiment |
+| Sécurité | `keycloak`, dont dépendent `pharmacy-service` et la Gateway |
 | Accès par la Gateway | `pharmacy-service` ne publie aucun port ; nginx transmet `/api` à la Gateway |
 | Communication asynchrone | Ajouter ou retirer une garde publie `pharmacy.duty.changed` sur l'exchange `pharmap.events` |
 | Plusieurs instances | 2 Eureka répliqués, 2 `pharmacy-service` |
@@ -39,7 +41,7 @@ dans `.env`, relancer la commande et ouvrir http://localhost:15673. Les conteneu
 Ordre obtenu :
 
 ```
-mysql-pharmacy, rabbitmq, eureka-server-1
+mysql-pharmacy, rabbitmq, keycloak, eureka-server-1
   -> eureka-server-2 -> config-server
     -> pharmacy-service-1 (crée le schéma et les données) -> pharmacy-service-2
       -> api-gateway -> frontend

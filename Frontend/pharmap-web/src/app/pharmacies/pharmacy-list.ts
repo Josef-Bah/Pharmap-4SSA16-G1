@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Auth } from '../auth/auth';
 import { errorMessage, Pharmacy, PharmacyApi } from './pharmacy.api';
 
 type Mode = 'all' | 'nearby' | 'duty';
@@ -13,6 +14,7 @@ type Mode = 'all' | 'nearby' | 'duty';
 })
 export class PharmacyList {
   private readonly api = inject(PharmacyApi);
+  protected readonly auth = inject(Auth);
 
   protected readonly mode = signal<Mode>('all');
   protected readonly city = signal('');

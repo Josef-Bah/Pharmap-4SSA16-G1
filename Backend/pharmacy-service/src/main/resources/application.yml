@@ -22,6 +22,14 @@ spring:
     password: ${RABBITMQ_PASSWORD:guest}
     # Court délai : un broker injoignable ne doit pas bloquer une requête HTTP
     connection-timeout: 3s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Valeur exigée dans le claim iss : l'adresse publique de Keycloak
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          # Adresse où télécharger les clés publiques (différente dans Docker : http://keycloak:8080/...)
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
 
 pharmap:
   # Nom de l'instance, renvoyé dans l'en-tête X-Served-By

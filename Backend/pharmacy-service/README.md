@@ -86,9 +86,13 @@ curl -X POST http://localhost:8081/api/pharmacies/9/duties -H "Content-Type: app
 | Statut | Quand |
 |---|---|
 | 400 | Corps invalide (champs listés dans `message`), JSON mal formé, paramètre manquant / mal typé / hors bornes, `endDate` < `startDate`, plage horaire incohérente ou qui chevauche une autre |
+| 401 | Écriture sans jeton, ou jeton invalide ou expiré |
+| 403 | Rôle insuffisant, ou pharmacie d'un autre pharmacien |
 | 404 | Pharmacie (ou garde) inconnue |
 | 409 | Numéro de licence déjà utilisé |
 | 500 | Erreur inattendue (message générique, détail dans les logs uniquement) |
+
+Les écritures demandent un jeton Keycloak (`-H "Authorization: Bearer $TOKEN"`) : voir [Sécurité Keycloak](../../Documentation/09-securite-keycloak.md). Un `PHARMACIST` ne modifie que la pharmacie de son claim `pharmacyId`, et `pharmacistKeycloakId` n'est visible et modifiable que par un `ADMIN`.
 
 ## Interactions
 
@@ -112,13 +116,13 @@ Exchange **`pharmap.events`** (topic, durable), routing key **`pharmacy.duty.cha
   "startDate": "2026-12-21", "endDate": "2026-12-27", "occurredAt": "2026-11-11T23:08:59.166Z" }
 ```
 
-`action` vaut `ADDED` ou `REMOVED`. Le consommateur doit déclarer **son propre DTO** (le type n'est pas partagé entre services) et sa propre file liée à `pharmacy.duty.changed` (ou `pharmacy.#`).
+`action` vaut `ADDED` ou `REMOVED`. Le consommateur doit déclarer **son propre DTO** (le type n'est pas partagé entre services) et sa propre file liée à `pharmacy.duty.changed` (ou `pharmacy.#`). L'en-tête `Authorization` du message porte le jeton de l'utilisateur à l'origine du changement.
 
 ## Lancer le service
 
 ```bash
 # 1. Démarrer la base et le broker (depuis la racine du dépôt)
-docker compose up -d mysql-pharmacy rabbitmq
+docker compose up -d mysql-pharmacy rabbitmq keycloak
 # 2. Démarrer le service (ou depuis l'IDE)
 cd Backend/pharmacy-service
 ./mvnw spring-boot:run
@@ -194,10 +198,9 @@ Les endpoints `env`, `beans`, `configprops` et `loggers` ne sont pas exposés af
 ./mvnw test        # Tests sans infrastructure requise (H2 en mémoire, RabbitMQ simulé)
 ```
 
-Couvrent : chaque endpoint et chaque code de statut du tableau, le format d'erreur, la recherche par rayon, les gardes (bornes incluses, doublons), la publication de l'événement (y compris broker en panne), la sérialisation JSON de l'événement, les horaires et le jeu de démonstration.
+Couvrent : chaque endpoint et chaque code de statut du tableau, le format d'erreur, la recherche par rayon, les gardes (bornes incluses, doublons), la publication de l'événement (y compris broker en panne), la sérialisation JSON de l'événement, les horaires, le jeu de démonstration, et les droits de chaque rôle (`PharmacySecurityTest`).
 
 ## Limites connues (à traiter plus tard)
 
-- **Sécurité (S8)** : les rôles du tableau ne sont pas encore appliqués, tous les endpoints sont ouverts. À faire avec Keycloak : `@PreAuthorize`, et pour un `PHARMACIST` limiter les écritures à *sa* pharmacie (claim `pharmacyId`). Restreindre aussi `pharmacistKeycloakId` à l'ADMIN dans les réponses publiques.
 - **Suppression** : supprimer une pharmacie ne prévient pas les autres services (pas de clé étrangère inter-bases) ; leurs `pharmacyId` deviennent orphelins.
 - **Événement** : pas de file de reprise si RabbitMQ est indisponible au moment de la publication.

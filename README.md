@@ -46,6 +46,7 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 ## 4. Structure du dépôt
 
 ```
+keycloak/           realm importé au démarrage de Keycloak
 Backend/            un projet Maven par microservice + eureka-server, config-server, api-gateway
 Frontend/           application Angular
 Documentation/
@@ -68,6 +69,7 @@ docker-compose.yml  bases de données, RabbitMQ, Keycloak
 | [6. Architecture technique](Documentation/06-architecture.md) | stack, sécurité, ports |
 | [7. Organisation, planning, risques](Documentation/07-organisation-planning-risques.md) | |
 | [8. Dockerisation](Documentation/08-dockerisation.md) | `pharmacy-service`, Docker Hub, load balancing |
+| [9. Sécurité Keycloak](Documentation/09-securite-keycloak.md) | realm, rôles, jetons, droits |
 
 ## 6. Lancer le projet en local
 
@@ -75,7 +77,7 @@ docker-compose.yml  bases de données, RabbitMQ, Keycloak
 
 ```bash
 # 1. Infrastructure : choisir ce dont on a besoin...
-docker compose up -d mysql-pharmacy rabbitmq     # exemple pour pharmacy-service
+docker compose up -d mysql-pharmacy rabbitmq keycloak     # exemple pour pharmacy-service
 # ... ou tout démarrer
 docker compose up -d
 
@@ -136,7 +138,7 @@ Endpoints Actuator :
 
 ### Avec Docker
 
-`docker compose up -d --build frontend` lance `pharmacy-service` (deux instances), sa base, RabbitMQ, les deux Eureka, le Config Server, la Gateway et le front (http://localhost:4200). Voir [Documentation/08-dockerisation.md](Documentation/08-dockerisation.md). Les autres microservices restent à dockeriser.
+`docker compose up -d --build frontend` lance `pharmacy-service` (deux instances), sa base, RabbitMQ, Keycloak, les deux Eureka, le Config Server, la Gateway et le front (http://localhost:4200). Voir [Documentation/08-dockerisation.md](Documentation/08-dockerisation.md). Les autres microservices restent à dockeriser.
 
 ## 7. Organisation
 

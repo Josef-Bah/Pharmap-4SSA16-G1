@@ -22,4 +22,10 @@ public record PharmacyResponse(
         Double distanceKm,
         List<OpeningHoursResponse> openingHours,
         List<DutyResponse> upcomingDuties) {
+
+    /** Copy without the pharmacist's Keycloak id, which only an ADMIN may see. */
+    public PharmacyResponse withoutPharmacist() {
+        return new PharmacyResponse(id, name, address, city, latitude, longitude, phone, licenseNumber,
+                null, distanceKm, openingHours, upcomingDuties);
+    }
 }

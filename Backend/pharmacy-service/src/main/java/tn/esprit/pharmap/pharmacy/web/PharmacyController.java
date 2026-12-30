@@ -7,6 +7,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import tn.esprit.pharmap.pharmacy.security.PharmacyAccess;
 import tn.esprit.pharmap.pharmacy.service.PharmacyService;
 import tn.esprit.pharmap.pharmacy.web.dto.DutyRequest;
 import tn.esprit.pharmap.pharmacy.web.dto.DutyResponse;
@@ -37,6 +40,7 @@ import java.util.List;
 public class PharmacyController {
 
     private final PharmacyService service;
+    private final PharmacyAccess access;
 
     // ---------------------------------------------------------------- queries
 
@@ -44,7 +48,7 @@ public class PharmacyController {
     @Operation(summary = "List pharmacies, optionally filtered by city (case-insensitive)")
     @ApiResponse(responseCode = "200", description = "Pharmacies sorted by name")
     public List<PharmacyResponse> list(@RequestParam(required = false) String city) {
-        return service.list(city);
+        return visible(service.list(city));
     }
 
     @GetMapping("/nearby")
@@ -55,7 +59,7 @@ public class PharmacyController {
     public List<PharmacyResponse> nearby(@RequestParam double lat,
                                          @RequestParam double lng,
                                          @RequestParam(defaultValue = "5") double radius) {
-        return service.nearby(lat, lng, radius);
+        return visible(service.nearby(lat, lng, radius));
     }
 
     @GetMapping("/on-duty")
@@ -65,7 +69,7 @@ public class PharmacyController {
     @ApiResponse(responseCode = "400", description = "Malformed date")
     public List<PharmacyResponse> onDuty(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return service.onDuty(date);
+        return visible(service.onDuty(date));
     }
 
     @GetMapping("/{id}")
@@ -73,7 +77,7 @@ public class PharmacyController {
     @ApiResponse(responseCode = "200", description = "Found")
     @ApiResponse(responseCode = "404", description = "Unknown pharmacy")
     public PharmacyResponse get(@PathVariable Long id) {
-        return service.get(id);
+        return visible(service.get(id));
     }
 
     // ------------------------------------------------------------- pharmacies
@@ -91,13 +95,17 @@ public class PharmacyController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@pharmacyAccess.canManage(#id)")
     @Operation(summary = "Update a pharmacy (ADMIN, PHARMACIST)")
     @ApiResponse(responseCode = "200", description = "Updated")
     @ApiResponse(responseCode = "400", description = "Validation error")
     @ApiResponse(responseCode = "404", description = "Unknown pharmacy")
     @ApiResponse(responseCode = "409", description = "License number already used by another pharmacy")
     public PharmacyResponse update(@PathVariable Long id, @Valid @RequestBody PharmacyRequest request) {
-        return service.update(id, request);
+        if (request.pharmacistKeycloakId() != null && !access.isAdmin()) {
+            throw new AccessDeniedException("Only an administrator can assign the pharmacist");
+        }
+        return visible(service.update(id, request));
     }
 
     @DeleteMapping("/{id}")
@@ -120,6 +128,7 @@ public class PharmacyController {
     }
 
     @PostMapping("/{id}/duties")
+    @PreAuthorize("@pharmacyAccess.canManage(#id)")
     @Operation(summary = "Add a duty period (ADMIN, PHARMACIST)",
             description = "Publishes event pharmacy.duty.changed (action ADDED) on exchange pharmap.events.")
     @ApiResponse(responseCode = "201", description = "Created")
@@ -133,6 +142,7 @@ public class PharmacyController {
     }
 
     @DeleteMapping("/{id}/duties/{dutyId}")
+    @PreAuthorize("@pharmacyAccess.canManage(#id)")
     @Operation(summary = "Remove a duty period (ADMIN, PHARMACIST)",
             description = "Publishes event pharmacy.duty.changed (action REMOVED).")
     @ApiResponse(responseCode = "204", description = "Removed")
@@ -153,6 +163,7 @@ public class PharmacyController {
     }
 
     @PutMapping("/{id}/opening-hours")
+    @PreAuthorize("@pharmacyAccess.canManage(#id)")
     @Operation(summary = "Replace the weekly opening hours (ADMIN, PHARMACIST)",
             description = "A day may have several slots (e.g. lunch break) as long as they do not overlap. An empty list clears the schedule.")
     @ApiResponse(responseCode = "200", description = "New schedule")
@@ -161,5 +172,15 @@ public class PharmacyController {
     public List<OpeningHoursResponse> replaceOpeningHours(@PathVariable Long id,
                                                           @Valid @RequestBody OpeningHoursUpdateRequest request) {
         return service.replaceOpeningHours(id, request.openingHours());
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private PharmacyResponse visible(PharmacyResponse pharmacy) {
+        return access.isAdmin() ? pharmacy : pharmacy.withoutPharmacist();
+    }
+
+    private List<PharmacyResponse> visible(List<PharmacyResponse> pharmacies) {
+        return pharmacies.stream().map(this::visible).toList();
     }
 }

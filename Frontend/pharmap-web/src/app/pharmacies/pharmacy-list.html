@@ -1,6 +1,8 @@
 <div class="row between">
   <h2>Pharmacies</h2>
-  <a class="button primary" routerLink="/pharmacies/new">Ajouter une pharmacie</a>
+  @if (auth.isAdmin()) {
+    <a class="button primary" routerLink="/pharmacies/new">Ajouter une pharmacie</a>
+  }
 </div>
 
 <form class="panel row" (ngSubmit)="search()">

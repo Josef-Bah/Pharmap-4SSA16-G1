@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { loginGuard } from './auth/auth.http';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'pharmacies' },
@@ -8,10 +9,12 @@ export const routes: Routes = [
   },
   {
     path: 'pharmacies/new',
+    canActivate: [loginGuard],
     loadComponent: () => import('./pharmacies/pharmacy-form').then((m) => m.PharmacyForm),
   },
   {
     path: 'pharmacies/:id/edit',
+    canActivate: [loginGuard],
     loadComponent: () => import('./pharmacies/pharmacy-form').then((m) => m.PharmacyForm),
   },
   {
