@@ -1,7 +1,12 @@
-<main class="home">
+<header>
   <h1>Pharmap</h1>
-  <p>Trouvez et réservez vos médicaments dans les pharmacies proches de vous.</p>
-  <p class="todo">Front-end en construction : l'interface sera développée à partir de la séance 5.</p>
-</main>
+  <nav aria-label="Navigation principale">
+    @for (link of links; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active">{{ link.label }}</a>
+    }
+  </nav>
+</header>
 
-<router-outlet />
+<main>
+  <router-outlet />
+</main>

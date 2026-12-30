@@ -1,9 +1,20 @@
-.home {
-  max-width: 640px;
-  margin: 15vh auto 0;
-  padding: 0 16px;
-  text-align: center;
-  font-family: system-ui, sans-serif;
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  padding: 12px 24px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
 }
-.home h1 { color: #a00000; margin-bottom: 8px; }
-.todo { color: #777; font-style: italic; }
+h1 { margin: 0; font-size: 1.35rem; color: var(--brand); }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+nav a {
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+nav a:hover { background: var(--soft); }
+nav a.active { background: var(--brand); color: #fff; }
+main { max-width: 1120px; margin: 0 auto; padding: 24px; }

@@ -1,0 +1,350 @@
+# Pharmap - Homework S8 : conteneurisation de stock-service (Mohamed Rayen Souayah)
+#
+# Lancer :   docker compose -f docker-compose.stock.yml up -d --build
+# Arreter :  docker compose -f docker-compose.stock.yml down        (les volumes sont conserves)
+#
+# Le fichier docker-compose.yml de l'equipe n'est pas modifie. pharmacy-service et
+# drug-catalog-service sont presents car stock-service les appelle (OpenFeign).
+#
+# Ordre de demarrage (depends_on + healthcheck) :
+#   1. bases MySQL, RabbitMQ, 2 x Eureka
+#   2. config-server
+#   3. pharmacy-service, drug-catalog-service
+#   4. stock-service-1, puis stock-service-2
+#   5. api-gateway
+#   6. front
+
+name: pharmap-stock
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-mysql: &mysql
+  image: mysql:8.4
+  command: ["--performance-schema=OFF"]      # economise environ 200 Mo par base
+  restart: unless-stopped
+  networks: [pharmap-net]
+  logging: *logging
+  healthcheck:
+    # 127.0.0.1 (TCP) : le serveur temporaire d'initialisation n'est pas considere comme pret
+    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 30s
+
+x-mysql-env: &mysql-env
+  MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+  MYSQL_USER: ${DB_USER:-pharmap}
+  MYSQL_PASSWORD: ${DB_PASSWORD:-pharmap}
+
+x-spring: &spring
+  restart: unless-stopped
+  networks: [pharmap-net]
+  logging: *logging
+
+x-spring-env: &spring-env
+  JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+  EUREKA_URL: http://eureka-server-1:8761/eureka/,http://eureka-server-2:8762/eureka/
+  # Eureka : une instance demarree (ou arretee) est vue en quelques secondes, au lieu de 30
+  EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: 5
+  EUREKA_CLIENT_INSTANCEINFOREPLICATIONINTERVALSECONDS: 5
+  EUREKA_CLIENT_INITIALINSTANCEINFOREPLICATIONINTERVALSECONDS: 5
+  SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
+  CONFIG_SERVER_URL: http://config-server:8888
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 30
+  start_period: 60s
+
+services:
+
+  # ============================ 1. Infrastructure ============================
+
+  mysql-stock:
+    <<: *mysql
+    container_name: mysql-stock
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: pharmap_stock
+    ports: ["${MYSQL_STOCK_PORT:-3309}:3306"]
+    volumes: ["mysql-stock-data:/var/lib/mysql"]
+
+  mysql-pharmacy:
+    <<: *mysql
+    container_name: mysql-pharmacy
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: pharmap_pharmacy
+    volumes: ["mysql-pharmacy-data:/var/lib/mysql"]
+
+  mysql-drugcatalog:
+    <<: *mysql
+    container_name: mysql-drugcatalog
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: pharmap_drugcatalog
+    volumes: ["mysql-drugcatalog-data:/var/lib/mysql"]
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    hostname: rabbitmq                       # nom fixe : les donnees du volume y sont rattachees
+    restart: unless-stopped
+    networks: [pharmap-net]
+    logging: *logging
+    ports: ["${RABBITMQ_UI_PORT:-15673}:15672"]     # console web (guest / guest)
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 15s
+      retries: 20
+      start_period: 40s
+
+  # Deux noeuds Eureka qui se repliquent l'un vers l'autre
+  eureka-server-1:
+    <<: *spring
+    build: ./Backend/eureka-server
+    image: ${DOCKERHUB_USER:-rayensouayah07}/eureka-server:${TAG:-1.0}
+    container_name: eureka-server-1
+    environment: &eureka-env
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+      SERVER_PORT: 8761
+      EUREKA_HOST: eureka-server-1
+      EUREKA_SELF_URL: http://eureka-server-1:8761/eureka/
+      EUREKA_PEER_URL: http://eureka-server-2:8762/eureka/
+      EUREKA_REGISTER_WITH_EUREKA: "true"
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_SERVER_USEREADONLYRESPONSECACHE: "false"
+      LOGGING_FILE_NAME: /app/logs/eureka-server-1.log
+    ports: ["${EUREKA1_PORT:-8761}:8761"]
+    volumes: ["eureka-logs:/app/logs"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fs", "http://localhost:8761/actuator/health"]
+
+  eureka-server-2:
+    <<: *spring
+    image: ${DOCKERHUB_USER:-rayensouayah07}/eureka-server:${TAG:-1.0}
+    pull_policy: never                       # meme image que eureka-server-1
+    container_name: eureka-server-2
+    environment:
+      <<: *eureka-env
+      SERVER_PORT: 8762
+      EUREKA_HOST: eureka-server-2
+      EUREKA_SELF_URL: http://eureka-server-2:8762/eureka/
+      EUREKA_PEER_URL: http://eureka-server-1:8761/eureka/
+      LOGGING_FILE_NAME: /app/logs/eureka-server-2.log
+    ports: ["${EUREKA2_PORT:-8762}:8762"]
+    volumes: ["eureka-logs:/app/logs"]
+    depends_on:
+      eureka-server-1: { condition: service_started }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fs", "http://localhost:8762/actuator/health"]
+
+  # ============================ 2. Configuration ============================
+
+  config-server:
+    <<: *spring
+    build: ./Backend/config-server
+    image: ${DOCKERHUB_USER:-rayensouayah07}/config-server:${TAG:-1.0}
+    container_name: config-server
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOST: config-server
+      LOGGING_FILE_NAME: /app/logs/config-server.log
+    volumes: ["config-logs:/app/logs"]
+    depends_on:
+      eureka-server-1: { condition: service_healthy }
+      eureka-server-2: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fs", "http://localhost:8888/actuator/health"]
+
+  # ================ 3. Services appeles par stock-service ================
+  # Dockerfile en ligne : aucun Dockerfile n'est ajoute chez les autres membres.
+
+  pharmacy-service:
+    <<: *spring
+    build:
+      context: ./Backend/pharmacy-service
+      dockerfile_inline: |
+        FROM maven:3.9-eclipse-temurin-17 AS build
+        WORKDIR /build
+        COPY pom.xml .
+        COPY src ./src
+        RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -q -DskipTests package
+        FROM eclipse-temurin:17-jre
+        WORKDIR /app
+        RUN mkdir -p /app/logs
+        COPY --from=build /build/target/pharmacy-service-0.0.1-SNAPSHOT.jar app.jar
+        EXPOSE 8081
+        ENTRYPOINT ["java", "-jar", "app.jar"]
+    image: pharmap-local/pharmacy-service:${TAG:-1.0}
+    container_name: pharmacy-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOST: pharmacy-service
+      DB_URL: jdbc:mysql://mysql-pharmacy:3306/pharmap_pharmacy?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USER: ${DB_USER:-pharmap}
+      DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+      RABBITMQ_HOST: rabbitmq
+      LOGGING_FILE_NAME: /app/logs/pharmacy-service.log
+    volumes: ["pharmacy-logs:/app/logs"]
+    depends_on:
+      mysql-pharmacy: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+
+  drug-catalog-service:
+    <<: *spring
+    build:
+      context: ./Backend/drug-catalog-service
+      dockerfile_inline: |
+        FROM maven:3.9-eclipse-temurin-17 AS build
+        WORKDIR /build
+        COPY pom.xml .
+        COPY src ./src
+        RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -q -DskipTests package
+        FROM eclipse-temurin:17-jre
+        WORKDIR /app
+        RUN mkdir -p /app/logs
+        COPY --from=build /build/target/drug-catalog-service-0.0.1-SNAPSHOT.jar app.jar
+        EXPOSE 8082
+        ENTRYPOINT ["java", "-jar", "app.jar"]
+    image: pharmap-local/drug-catalog-service:${TAG:-1.0}
+    container_name: drug-catalog-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOST: drug-catalog-service
+      DB_URL: jdbc:mysql://mysql-drugcatalog:3306/pharmap_drugcatalog?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USER: ${DB_USER:-pharmap}
+      DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+      RABBITMQ_HOST: rabbitmq
+      LOGGING_FILE_NAME: /app/logs/drug-catalog-service.log
+    volumes: ["drugcatalog-logs:/app/logs"]
+    depends_on:
+      mysql-drugcatalog: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fs", "http://localhost:8082/actuator/health"]
+
+  # ==================== 4. stock-service (2 instances) ====================
+
+  stock-service-1:
+    <<: *spring
+    build: ./Backend/stock-service
+    image: ${DOCKERHUB_USER:-rayensouayah07}/stock-service:${TAG:-1.0}
+    container_name: stock-service-1
+    environment: &stock-env
+      <<: *spring-env
+      SERVER_PORT: 8083
+      EUREKA_INSTANCE_HOST: stock-service-1
+      DB_URL: jdbc:mysql://mysql-stock:3306/pharmap_stock?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USER: ${DB_USER:-pharmap}
+      DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+      RABBITMQ_HOST: rabbitmq
+      MESSAGING_ENABLED: "true"              # communication asynchrone (RabbitMQ)
+      VALIDATE_REFERENCES: "true"            # communication synchrone (OpenFeign)
+      LOGGING_FILE_NAME: /app/logs/stock-service-1.log
+    ports: ["${STOCK1_PORT:-8083}:8083"]
+    volumes: ["stock-logs:/app/logs"]
+    depends_on:
+      mysql-stock: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      pharmacy-service: { condition: service_healthy }
+      drug-catalog-service: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fs", "http://localhost:8083/actuator/health"]
+
+  stock-service-2:
+    <<: *spring
+    image: ${DOCKERHUB_USER:-rayensouayah07}/stock-service:${TAG:-1.0}
+    pull_policy: never                       # meme image que stock-service-1
+    container_name: stock-service-2
+    environment:
+      <<: *stock-env
+      SERVER_PORT: 8087
+      EUREKA_INSTANCE_HOST: stock-service-2
+      # Les taches planifiees (outbox, expiration) ne tournent que sur l'instance 1 :
+      # avec deux relais, un meme evenement pourrait etre publie deux fois.
+      PHARMAP_SCHEDULING_ENABLED: "false"
+      LOGGING_FILE_NAME: /app/logs/stock-service-2.log
+    ports: ["${STOCK2_PORT:-8087}:8087"]
+    volumes: ["stock-logs:/app/logs"]
+    depends_on:
+      stock-service-1: { condition: service_healthy }     # l'instance 1 cree les tables
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fs", "http://localhost:8087/actuator/health"]
+
+  # ============================ 5. API Gateway ============================
+
+  api-gateway:
+    <<: *spring
+    build: ./Backend/api-gateway
+    image: ${DOCKERHUB_USER:-rayensouayah07}/api-gateway:${TAG:-1.0}
+    container_name: api-gateway
+    environment:
+      <<: *spring-env
+      SERVER_PORT: 8080
+      EUREKA_INSTANCE_HOST: api-gateway
+      # Le premier appel (JVM froide) peut depasser la seconde accordee par defaut
+      SPRING_APPLICATION_JSON: '{"resilience4j":{"timelimiter":{"instances":{"stockService":{"timeout-duration":"8s"}}}}}'
+      LOGGING_FILE_NAME: /app/logs/api-gateway.log
+    ports: ["${GATEWAY_PORT:-18080}:8080"]
+    volumes: ["gateway-logs:/app/logs"]
+    depends_on:
+      stock-service-1: { condition: service_healthy }
+      stock-service-2: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+
+  # ============================== 6. Front ===============================
+
+  front:
+    build: ./Frontend/pharmap-web
+    image: ${DOCKERHUB_USER:-rayensouayah07}/pharmap-web:${TAG:-1.0}
+    container_name: front
+    restart: unless-stopped
+    networks: [pharmap-net]
+    logging: *logging
+    ports: ["${FRONT_PORT:-4200}:80"]
+    volumes: ["front-logs:/var/log/pharmap"]
+    depends_on:
+      api-gateway: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  pharmap-net:
+    driver: bridge
+
+volumes:
+  mysql-stock-data:
+  mysql-pharmacy-data:
+  mysql-drugcatalog-data:
+  rabbitmq-data:
+  eureka-logs:
+  config-logs:
+  pharmacy-logs:
+  drugcatalog-logs:
+  stock-logs:
+  gateway-logs:
+  front-logs:

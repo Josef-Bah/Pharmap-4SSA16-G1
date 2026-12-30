@@ -209,14 +209,19 @@ cd Backend/stock-service
 
 Le service démarre même sans Eureka ni Config Server (ils sont optionnels en local).
 
-### Sans Docker : avec XAMPP
+### Sans Docker : scénario intégré avec XAMPP
 
-Démarrer **MySQL** dans le panneau XAMPP (port 3306, utilisateur `root` sans mot de passe), puis :
+Démarrer **MySQL** dans le panneau XAMPP (port 3306, utilisateur `root` sans mot de passe),
+Eureka sur `8761`, puis Pharmacy et Drug Catalog avec leur profil `xampp`. Ensuite :
 
-```bash
-cd Backend/stock-service
-./mvnw spring-boot:run -Dspring-boot.run.profiles=xampp
+```powershell
+cd Backend\stock-service
+mvn spring-boot:run "-Dspring-boot.run.profiles=xampp"
 ```
+
+Ce profil conserve Eureka et la validation synchrone des IDs. Dans Swagger, créer d'abord une
+pharmacie et un médicament, puis utiliser les IDs générés dans
+`PUT /api/stocks/{pharmacyId}/{drugId}`. RabbitMQ reste désactivé pour ce scénario local.
 
 Le profil `xampp` crée la base `pharmap_stock` et ses tables au premier démarrage, désactive Eureka, le Config Server et RabbitMQ (les événements sont alors journalisés), et ne vérifie pas pharmacie/médicament auprès des autres services. Pour changer de port : `SERVER_PORT=8093`.
 
@@ -227,6 +232,16 @@ Le profil `xampp` crée la base `pharmap_stock` et ses tables au premier démarr
 ```
 
 Ils couvrent notamment : aucune sur-réservation avec 25 blocages simultanés sur 10 unités, blocages rejoués sans effet, codes HTTP du contrat, circuit breaker qui s'ouvre quand un service est en panne, événements conservés quand le broker est indisponible.
+
+## Conteneurisation (Homework S8)
+
+Le service, sa base, RabbitMQ, les deux Eureka, la Gateway et le front se lancent depuis la racine du dépôt :
+
+```powershell
+docker compose -f docker-compose.stock.yml up -d --build
+```
+
+Détails, publication sur Docker Hub et scénario de validation : [Documentation/09-dockerisation-stock.md](../../Documentation/09-dockerisation-stock.md).
 
 ## Atelier 1 — Découverte Eureka
 
