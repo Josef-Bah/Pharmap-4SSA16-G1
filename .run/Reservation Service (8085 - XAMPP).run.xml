@@ -1,0 +1,19 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Reservation Service (8085 - XAMPP)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="tn.esprit.pharmap.reservation.ReservationServiceApplication" />
+    <module name="reservation-service" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/Backend/reservation-service" />
+    <envs>
+      <env name="SERVER_PORT" value="8085" />
+      <env name="DB_URL" value="jdbc:mysql://localhost:3306/pharmap_reservation?serverTimezone=UTC" />
+      <env name="DB_USER" value="pharmap" />
+      <env name="DB_PASSWORD" value="pharmap" />
+      <env name="DB_DIALECT" value="org.hibernate.dialect.MariaDBDialect" />
+      <env name="EUREKA_URL" value="http://localhost:8761/eureka" />
+      <env name="MANAGEMENT_HEALTH_RABBIT_ENABLED" value="false" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

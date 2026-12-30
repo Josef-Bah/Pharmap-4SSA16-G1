@@ -6,6 +6,12 @@ spring:
     name: api-gateway
   config:
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
   cloud:
     gateway:
       server:
@@ -37,6 +43,18 @@ spring:
               uri: lb://reservation-service
               predicates:
                 - Path=/api/reservations/**
+            - id: reservation-swagger-ui
+              uri: lb://reservation-service
+              predicates:
+                - Path=/reservation-service/swagger-ui/**,/reservation-service/swagger-ui.html
+              filters:
+                - RewritePath=/reservation-service/(?<segment>.*), /${segment}
+            - id: reservation-api-docs
+              uri: lb://reservation-service
+              predicates:
+                - Path=/reservation-service/v3/api-docs/**
+              filters:
+                - RewritePath=/reservation-service/(?<segment>.*), /${segment}
             - id: notification-service
               uri: lb://notification-service
               predicates:
@@ -54,3 +72,7 @@ management:
     web:
       exposure:
         include: health,info,gateway
+
+gateway:
+  security:
+    enabled: ${GATEWAY_SECURITY_ENABLED:false}

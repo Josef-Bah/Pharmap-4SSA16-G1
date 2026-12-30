@@ -1,0 +1,21 @@
+spring:
+  cloud:
+    config:
+      enabled: false
+    discovery:
+      enabled: false
+
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
+management:
+  health:
+    rabbit:
+      enabled: false
+
+reservation:
+  integrations:
+    enabled: false

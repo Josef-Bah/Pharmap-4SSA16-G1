@@ -90,12 +90,66 @@ services:
     image: quay.io/keycloak/keycloak:26.0
     container_name: pharmap-keycloak
     restart: unless-stopped
-    command: ["start-dev"]
+    command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
     ports: ["8180:8080"]
-    volumes: ["keycloak-data:/opt/keycloak/data"]
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./Backend/keycloak:/opt/keycloak/data/import:ro
+
+  eureka-server:
+    build:
+      context: ./Backend/eureka-server
+    container_name: pharmap-eureka
+    restart: unless-stopped
+    ports: ["8761:8761"]
+
+  reservation-service:
+    build:
+      context: ./Backend/reservation-service
+    container_name: pharmap-reservation
+    restart: unless-stopped
+    depends_on:
+      mysql-reservation:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8085
+      DB_URL: jdbc:mysql://mysql-reservation:3306/pharmap_reservation?serverTimezone=UTC
+      DB_USER: ${DB_USER:-pharmap}
+      DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+      DB_DIALECT: org.hibernate.dialect.MySQLDialect
+      EUREKA_URL: http://eureka-server:8761/eureka
+      RESERVATION_INTEGRATIONS_ENABLED: "false"
+      RESERVATION_SECURITY_ENABLED: "true"
+      JWT_ISSUER_URI: http://localhost:8180/realms/pharmap
+      JWT_JWK_SET_URI: http://keycloak:8080/realms/pharmap/protocol/openid-connect/certs
+      SPRINGDOC_SWAGGER_UI_URL: /reservation-service/v3/api-docs
+      SPRINGDOC_SWAGGER_UI_CONFIG_URL: /reservation-service/v3/api-docs/swagger-config
+    ports: ["8085:8085"]
+
+  api-gateway:
+    build:
+      context: ./Backend/api-gateway
+    container_name: pharmap-gateway
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_started
+      reservation-service:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8080
+      EUREKA_URL: http://eureka-server:8761/eureka
+      GATEWAY_SECURITY_ENABLED: "true"
+      JWT_ISSUER_URI: http://localhost:8180/realms/pharmap
+      JWT_JWK_SET_URI: http://keycloak:8080/realms/pharmap/protocol/openid-connect/certs
+    ports: ["8080:8080"]
 
 volumes:
   mysql-pharmacy-data:

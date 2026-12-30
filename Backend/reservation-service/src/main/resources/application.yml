@@ -21,6 +21,12 @@ spring:
     port: 5672
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
 
 eureka:
   client:
@@ -53,6 +59,12 @@ management:
     env:
       enabled: true
 
+reservation:
+  integrations:
+    enabled: ${RESERVATION_INTEGRATIONS_ENABLED:true}
+  security:
+    enabled: ${RESERVATION_SECURITY_ENABLED:false}
+
 info:
   app:
     name: ${spring.application.name}
@@ -83,3 +95,5 @@ resilience4j:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+    url: ${SPRINGDOC_SWAGGER_UI_URL:/v3/api-docs}
+    config-url: ${SPRINGDOC_SWAGGER_UI_CONFIG_URL:/v3/api-docs/swagger-config}

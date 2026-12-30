@@ -8,4 +8,5 @@ public interface ReservationStatusHistoryRepository
 	extends JpaRepository<ReservationStatusHistory, Long> {
 
 	List<ReservationStatusHistory> findByReservationIdOrderByChangedAtDesc(Long reservationId);
+	void deleteByReservationId(Long reservationId);
 }

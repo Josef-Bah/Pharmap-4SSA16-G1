@@ -8,4 +8,5 @@ public interface ReservationStockHoldRepository
 	extends JpaRepository<ReservationStockHold, Long> {
 
 	Optional<ReservationStockHold> findByReservationId(Long reservationId);
+	void deleteByReservationId(Long reservationId);
 }

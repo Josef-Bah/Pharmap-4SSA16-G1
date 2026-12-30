@@ -83,4 +83,11 @@ public class Reservation {
 	public void setStatus(ReservationStatus status) {
 		this.status = status;
 	}
+
+	public void update(Long pharmacyId, Long drugId, Integer quantity, Long prescriptionId) {
+		this.pharmacyId = pharmacyId;
+		this.drugId = drugId;
+		this.quantity = quantity;
+		this.prescriptionId = prescriptionId;
+	}
 }

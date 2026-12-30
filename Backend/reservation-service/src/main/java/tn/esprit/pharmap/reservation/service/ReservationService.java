@@ -2,6 +2,7 @@ package tn.esprit.pharmap.reservation.service;
 
 import feign.FeignException;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,7 @@ public class ReservationService {
 	private final ReservationEventPublisher eventPublisher;
 	private final ReservationStatusHistoryRepository statusHistoryRepository;
 	private final ReservationStockHoldRepository stockHoldRepository;
+	private final boolean integrationsEnabled;
 
 	public ReservationService(ReservationRepository repository,
 							 DrugCatalogClient drugCatalogClient,
@@ -45,7 +47,8 @@ public class ReservationService {
 							 StockClient stockClient,
 							 ReservationEventPublisher eventPublisher,
 							 ReservationStatusHistoryRepository statusHistoryRepository,
-							 ReservationStockHoldRepository stockHoldRepository) {
+							 ReservationStockHoldRepository stockHoldRepository,
+							 @Value("${reservation.integrations.enabled:true}") boolean integrationsEnabled) {
 		this.repository = repository;
 		this.drugCatalogClient = drugCatalogClient;
 		this.pharmacyClient = pharmacyClient;
@@ -54,6 +57,7 @@ public class ReservationService {
 		this.eventPublisher = eventPublisher;
 		this.statusHistoryRepository = statusHistoryRepository;
 		this.stockHoldRepository = stockHoldRepository;
+		this.integrationsEnabled = integrationsEnabled;
 	}
 
 	@Transactional
@@ -63,22 +67,24 @@ public class ReservationService {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "patientKeycloakId est obligatoire");
 		}
 
-		verifyPharmacy(request.pharmacyId());
-		DrugResponse drug = verifyDrug(request.drugId());
-		if (Boolean.TRUE.equals(drug.requiresPrescription())) {
-			verifyPrescription(request.prescriptionId(), request.drugId());
-		}
-
-		try {
-			stockClient.hold(new StockClient.HoldRequest(
-				request.pharmacyId(), request.drugId(), request.quantity(), null));
-		} catch (FeignException exception) {
-			if (exception.status() == 409) {
-				throw new ApiException(HttpStatus.CONFLICT, "Stock insuffisant pour cette réservation");
+		if (integrationsEnabled) {
+			verifyPharmacy(request.pharmacyId());
+			DrugResponse drug = verifyDrug(request.drugId());
+			if (Boolean.TRUE.equals(drug.requiresPrescription())) {
+				verifyPrescription(request.prescriptionId(), request.drugId());
 			}
-			throw unavailable("stock-service");
-		} catch (Exception exception) {
-			throw unavailable("stock-service");
+
+			try {
+				stockClient.hold(new StockClient.HoldRequest(
+					request.pharmacyId(), request.drugId(), request.quantity(), null));
+			} catch (FeignException exception) {
+				if (exception.status() == 409) {
+					throw new ApiException(HttpStatus.CONFLICT, "Stock insuffisant pour cette réservation");
+				}
+				throw unavailable("stock-service");
+			} catch (Exception exception) {
+				throw unavailable("stock-service");
+			}
 		}
 
 		Instant now = Instant.now();
@@ -99,7 +105,9 @@ public class ReservationService {
 					ReservationStatus.PENDING, "SYSTEM"));
 			stockHoldRepository.save(new ReservationStockHold(reservation));
 		} catch (RuntimeException exception) {
-			release(request, null);
+			if (integrationsEnabled) {
+				release(request, null);
+			}
 			throw exception;
 		}
 
@@ -121,6 +129,55 @@ public class ReservationService {
 			return repository.findByPharmacyIdOrderByCreatedAtDesc(pharmacyId);
 		}
 		return repository.findByPharmacyIdAndStatusOrderByCreatedAtDesc(pharmacyId, status);
+	}
+
+	@Transactional(readOnly = true)
+	public Reservation findById(Long id) {
+		return repository.findById(id)
+			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Réservation introuvable"));
+	}
+
+	@Transactional
+	public Reservation update(Long id, ReservationRequest request) {
+		Reservation reservation = lock(id);
+		requireStatus(reservation, ReservationStatus.PENDING);
+		requireNotExpired(reservation);
+		if (integrationsEnabled) {
+			verifyPharmacy(request.pharmacyId());
+			DrugResponse drug = verifyDrug(request.drugId());
+			if (Boolean.TRUE.equals(drug.requiresPrescription())) {
+				verifyPrescription(request.prescriptionId(), request.drugId());
+			}
+			release(new ReservationRequest(
+				reservation.getPharmacyId(), reservation.getDrugId(),
+				reservation.getQuantity(), reservation.getPrescriptionId()), reservation.getId());
+			try {
+				stockClient.hold(new StockClient.HoldRequest(
+					request.pharmacyId(), request.drugId(), request.quantity(), reservation.getId()));
+			} catch (Exception exception) {
+				throw unavailable("stock-service");
+			}
+		}
+		reservation.update(request.pharmacyId(), request.drugId(),
+			request.quantity(), request.prescriptionId());
+		reservation = repository.saveAndFlush(reservation);
+		stockHoldRepository.findByReservationId(id).ifPresent(hold -> {
+			hold.release();
+			stockHoldRepository.save(hold);
+		});
+		return reservation;
+	}
+
+	@Transactional
+	public void delete(Long id) {
+		Reservation reservation = lock(id);
+		if (reservation.getStatus() != ReservationStatus.CANCELLED) {
+			throw new ApiException(HttpStatus.CONFLICT,
+				"Seule une réservation annulée peut être supprimée");
+		}
+		statusHistoryRepository.deleteByReservationId(id);
+		stockHoldRepository.deleteByReservationId(id);
+		repository.delete(reservation);
 	}
 
 	@Transactional
@@ -251,11 +308,13 @@ public class ReservationService {
 	}
 
 	private void releaseReservation(Reservation reservation) {
-		release(new ReservationRequest(
-			reservation.getPharmacyId(),
-			reservation.getDrugId(),
-			reservation.getQuantity(),
-			reservation.getPrescriptionId()), reservation.getId());
+		if (integrationsEnabled) {
+			release(new ReservationRequest(
+				reservation.getPharmacyId(),
+				reservation.getDrugId(),
+				reservation.getQuantity(),
+				reservation.getPrescriptionId()), reservation.getId());
+		}
 		stockHoldRepository.findByReservationId(reservation.getId()).ifPresent(hold -> {
 			hold.release();
 			stockHoldRepository.save(hold);

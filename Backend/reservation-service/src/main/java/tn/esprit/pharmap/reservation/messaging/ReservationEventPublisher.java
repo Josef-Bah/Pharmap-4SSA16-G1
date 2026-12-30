@@ -1,6 +1,7 @@
 package tn.esprit.pharmap.reservation.messaging;
 
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -16,12 +17,20 @@ public class ReservationEventPublisher {
 	public static final String EXCHANGE = "pharmap.events";
 
 	private final RabbitTemplate rabbitTemplate;
+	private final boolean integrationsEnabled;
 
-	public ReservationEventPublisher(RabbitTemplate rabbitTemplate) {
+	public ReservationEventPublisher(
+		RabbitTemplate rabbitTemplate,
+		@Value("${reservation.integrations.enabled:true}") boolean integrationsEnabled) {
 		this.rabbitTemplate = rabbitTemplate;
+		this.integrationsEnabled = integrationsEnabled;
 	}
 
 	public void publish(String routingKey, Reservation reservation) {
+		if (!integrationsEnabled) {
+			return;
+		}
+
 		Map<String, Object> event = new LinkedHashMap<>();
 		event.put("reservationId", reservation.getId());
 		event.put("patientKeycloakId", reservation.getPatientKeycloakId());
