@@ -1,0 +1,66 @@
+<h2>Notifications</h2>
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+<section class="panel table-wrap">
+  <table>
+    <thead><tr><th>Reçue</th><th>Message</th><th></th></tr></thead>
+    <tbody>
+      @for (n of notifications(); track n.id) {
+        <tr [class.unread]="!n.read">
+          <td>{{ n.createdAt | date: 'dd/MM HH:mm:ss' }}</td>
+          <td><strong>{{ n.title }}</strong><br />{{ n.message }}</td>
+          <td><div class="row">
+            @if (!n.read) {
+              <button type="button" (click)="markRead(n)">Marquer comme lue</button>
+            }
+            <button type="button" (click)="remove(n)">Supprimer</button>
+          </div></td>
+        </tr>
+      } @empty {
+        <tr><td colspan="3">Aucune notification.</td></tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+@if (isPatient()) {
+  <section class="panel table-wrap">
+    <h3>Mes alertes de retour en stock</h3>
+    <table>
+      <thead><tr><th>Médicament</th><th>Ville</th><th></th></tr></thead>
+      <tbody>
+        @for (a of alerts(); track a.id) {
+          <tr>
+            <td>{{ a.drugName ?? 'n° ' + a.drugId }}</td>
+            <td>{{ a.city ?? 'toutes' }}</td>
+            <td><button type="button" (click)="removeAlert(a)">Supprimer</button></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="3">Aucune alerte. Créez-en une depuis « Médicaments ».</td></tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}
+
+@if (auth.isAdmin()) {
+  <section class="panel table-wrap">
+    <h3>Événements reçus de RabbitMQ</h3>
+    <table>
+      <thead><tr><th>Reçu</th><th>Événement</th><th>Auteur (jeton vérifié)</th><th>Notifications créées</th></tr></thead>
+      <tbody>
+        @for (e of events(); track e.id) {
+          <tr>
+            <td>{{ e.receivedAt | date: 'dd/MM HH:mm:ss' }}</td>
+            <td><code>{{ e.eventType }}</code></td>
+            <td>{{ e.author }}</td>
+            <td>{{ e.notifications }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4">Aucun événement.</td></tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}

@@ -2,6 +2,13 @@
   <h1><a routerLink="/pharmacies">Pharmap</a></h1>
   <nav aria-label="Navigation principale">
     <a routerLink="/pharmacies" routerLinkActive="active">Pharmacies</a>
+    <a routerLink="/medicaments" routerLinkActive="active">Médicaments</a>
+    @if (auth.user()) {
+      @if (!auth.isAdmin()) {
+        <a routerLink="/reservations" routerLinkActive="active">Réservations</a>
+      }
+      <a routerLink="/notifications" routerLinkActive="active">Notifications{{ unread() ? ' (' + unread() + ')' : '' }}</a>
+    }
     <a routerLink="/load-balancing" routerLinkActive="active">Répartition de charge</a>
     <a routerLink="/securite" routerLinkActive="active">Sécurité</a>
   </nav>

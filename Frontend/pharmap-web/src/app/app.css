@@ -9,7 +9,7 @@ header {
 }
 h1 { margin: 0; font-size: 1.4rem; }
 h1 a { color: var(--brand); text-decoration: none; }
-nav { display: flex; gap: 20px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 nav a { padding: 4px 0; color: var(--ink); text-decoration: none; border-bottom: 2px solid transparent; }
 nav a.active { border-color: var(--brand); font-weight: 600; }
 .account { display: flex; align-items: baseline; gap: 12px; margin-left: auto; }

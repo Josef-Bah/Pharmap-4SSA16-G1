@@ -32,3 +32,6 @@ button:disabled { opacity: 0.55; cursor: default; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); }
 th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.success { padding: 10px 14px; background: #dff3e8; border: 1px solid #9ccfb1; border-radius: 6px; }
+.narrow { max-width: 180px; }
+tr.unread td:first-child { border-left: 3px solid var(--brand); }

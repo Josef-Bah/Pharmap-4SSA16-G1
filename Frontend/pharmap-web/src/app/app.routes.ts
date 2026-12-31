@@ -22,6 +22,20 @@ export const routes: Routes = [
     loadComponent: () => import('./pharmacies/pharmacy-detail').then((m) => m.PharmacyDetail),
   },
   {
+    path: 'medicaments',
+    loadComponent: () => import('./drugs/drug-list').then((m) => m.DrugList),
+  },
+  {
+    path: 'reservations',
+    canActivate: [loginGuard],
+    loadComponent: () => import('./reservations/reservation-list').then((m) => m.ReservationList),
+  },
+  {
+    path: 'notifications',
+    canActivate: [loginGuard],
+    loadComponent: () => import('./notifications/notification-list').then((m) => m.NotificationList),
+  },
+  {
     path: 'load-balancing',
     loadComponent: () => import('./load-balancing/load-balancing').then((m) => m.LoadBalancing),
   },
