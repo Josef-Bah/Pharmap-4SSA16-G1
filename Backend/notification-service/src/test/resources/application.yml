@@ -1,9 +1,22 @@
+# Configuration de test : aucune infrastructure externe requise (dépôts MongoDB simulés)
 spring:
   application:
     name: notification-service
   cloud:
     config:
       enabled: false
+    openfeign:
+      circuitbreaker:
+        enabled: true
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:1/certs
 eureka:
   client:
     enabled: false

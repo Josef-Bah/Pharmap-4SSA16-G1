@@ -1,18 +1,21 @@
-# Image Docker de config-server (port 8888)
-# Construction : docker build -t config-server .
+# syntax=docker/dockerfile:1
 
-# ---------- Etape 1 : generer le .jar avec Maven (mvn package) ----------
-FROM maven:3.9-eclipse-temurin-17 AS build
+# ---------- Étape 1 : compilation du .jar (aucun JDK ni Maven requis sur la machine hôte) ----------
+FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /build
 COPY pom.xml .
-COPY src ./src
-# Le cache garde les dependances Maven entre deux constructions
-RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -q -DskipTests package
+COPY src src
+# Le dépôt Maven est conservé en cache entre deux constructions
+RUN --mount=type=cache,id=pharmap-m2,target=/root/.m2,sharing=locked \
+    mvn -B -ntp clean package -DskipTests
 
-# ---------- Etape 2 : image finale, Java 17 et le .jar uniquement ----------
-FROM eclipse-temurin:17-jre
+# ---------- Étape 2 : image d'exécution légère (JRE seul) ----------
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
-RUN mkdir -p /app/logs
-COPY --from=build /build/target/config-server-0.0.1-SNAPSHOT.jar config-server.jar
+# Exécution sans privilèges root ; /app/logs est le point de montage du volume
+RUN addgroup -S pharmap && adduser -S pharmap -G pharmap \
+    && mkdir logs && chown pharmap:pharmap logs
+COPY --from=build /build/target/*.jar app.jar
+USER pharmap
 EXPOSE 8888
-ENTRYPOINT ["java", "-jar", "config-server.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

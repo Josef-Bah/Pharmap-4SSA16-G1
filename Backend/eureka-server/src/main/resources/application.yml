@@ -1,24 +1,28 @@
 server:
-  port: ${SERVER_PORT:8761}
+  port: ${SERVER_PORT:8763}
 
 spring:
   application:
     name: eureka-server
 
 eureka:
-  instance:
-    hostname: ${EUREKA_HOST:localhost}
-  client:
-    register-with-eureka: ${EUREKA_REGISTER_WITH_EUREKA:false}
-    fetch-registry: ${EUREKA_FETCH_REGISTRY:false}
-    service-url:
-      defaultZone: ${EUREKA_PEER_URL:http://localhost:8761/eureka}
   server:
     enable-self-preservation: false
-    my-url: ${EUREKA_SELF_URL:http://localhost:${server.port}/eureka/}
+    eviction-interval-timer-in-ms: 5000
+  instance:
+    hostname: ${EUREKA_HOST:localhost}
+    instance-id: ${spring.application.name}:${server.port}
+    prefer-ip-address: true
+  client:
+    # Le serveur est l'annuaire : il ne s'y inscrit pas lui-même
+    register-with-eureka: false
+    # true dans docker-compose.yml, où deux nœuds se copient le registre au démarrage
+    fetch-registry: ${EUREKA_FETCH_REGISTRY:false}
+    service-url:
+      defaultZone: ${EUREKA_PEERS:http://localhost:8763/eureka/,http://localhost:8764/eureka/}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics

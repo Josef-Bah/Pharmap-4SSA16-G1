@@ -1,12 +1,47 @@
 import { Routes } from '@angular/router';
+import { loginGuard } from './auth/auth.http';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'stock' },
-  { path: 'stock', title: 'Pharmap | Stock', loadComponent: () => import('./pages/stock').then((m) => m.StockPage) },
-  { path: 'recherche', title: 'Pharmap | Recherche', loadComponent: () => import('./pages/search').then((m) => m.SearchPage) },
-  { path: 'reservations', title: 'Pharmap | Réservations', loadComponent: () => import('./pages/holds').then((m) => m.HoldsPage) },
-  { path: 'referentiels', title: 'Pharmap | Référentiels', loadComponent: () => import('./pages/references').then((m) => m.ReferencesPage) },
-  { path: 'load-balancing', title: 'Pharmap | Load balancing', loadComponent: () => import('./pages/load-balancing').then((m) => m.LoadBalancingPage) },
-  { path: 'securite', title: 'Pharmap | Sécurité', loadComponent: () => import('./pages/security').then((m) => m.SecurityPage) },
-  { path: '**', redirectTo: 'stock' }
+  { path: '', pathMatch: 'full', redirectTo: 'pharmacies' },
+  {
+    path: 'pharmacies',
+    loadComponent: () => import('./pharmacies/pharmacy-list').then((m) => m.PharmacyList),
+  },
+  {
+    path: 'pharmacies/new',
+    canActivate: [loginGuard],
+    loadComponent: () => import('./pharmacies/pharmacy-form').then((m) => m.PharmacyForm),
+  },
+  {
+    path: 'pharmacies/:id/edit',
+    canActivate: [loginGuard],
+    loadComponent: () => import('./pharmacies/pharmacy-form').then((m) => m.PharmacyForm),
+  },
+  {
+    path: 'pharmacies/:id',
+    loadComponent: () => import('./pharmacies/pharmacy-detail').then((m) => m.PharmacyDetail),
+  },
+  {
+    path: 'medicaments',
+    loadComponent: () => import('./drugs/drug-list').then((m) => m.DrugList),
+  },
+  {
+    path: 'reservations',
+    canActivate: [loginGuard],
+    loadComponent: () => import('./reservations/reservation-list').then((m) => m.ReservationList),
+  },
+  {
+    path: 'notifications',
+    canActivate: [loginGuard],
+    loadComponent: () => import('./notifications/notification-list').then((m) => m.NotificationList),
+  },
+  {
+    path: 'load-balancing',
+    loadComponent: () => import('./load-balancing/load-balancing').then((m) => m.LoadBalancing),
+  },
+  {
+    path: 'securite',
+    loadComponent: () => import('./security/security').then((m) => m.Security),
+  },
+  { path: '**', redirectTo: 'pharmacies' },
 ];

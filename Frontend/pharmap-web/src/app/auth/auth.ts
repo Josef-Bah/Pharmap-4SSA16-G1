@@ -1,66 +1,99 @@
-import { Injectable, computed, signal } from '@angular/core';
-import Keycloak, { KeycloakTokenParsed } from 'keycloak-js';
+import { computed, Injectable, signal } from '@angular/core';
+import Keycloak from 'keycloak-js';
 
-const KEYCLOAK = { url: 'http://localhost:8180', realm: 'pharmap', clientId: 'pharmap-web' };
+interface User {
+  name: string;
+  roles: string[];
+  /** Pharmacie gérée par un PHARMACIST (claim pharmacyId du jeton). */
+  pharmacyId?: number;
+  username?: string;
+  issuer?: string;
+  expiresAt?: Date;
+}
 
-/**
- * Session de l'utilisateur. La connexion se fait sur la page de Keycloak (Authorization Code + PKCE) :
- * l'application ne voit jamais le mot de passe, seulement le jeton.
- */
+/** Session Keycloak de l'utilisateur. Le front ne voit jamais le mot de passe : il est saisi chez Keycloak. */
 @Injectable({ providedIn: 'root' })
 export class Auth {
-  private readonly keycloak = new Keycloak(KEYCLOAK);
+  private keycloak?: Keycloak;
+  private ready: Promise<void> = Promise.resolve();
 
-  /** Contenu du jeton d'accès ; null si personne n'est connecté. */
-  readonly claims = signal<KeycloakTokenParsed | null>(null);
+  readonly user = signal<User | null>(null);
+  readonly isAdmin = computed(() => this.user()?.roles.includes('ADMIN') ?? false);
 
-  readonly roles = computed(() => (this.claims()?.realm_access?.roles ?? []).filter((r) => r === r.toUpperCase()));
-  readonly name = computed(() => String(this.claims()?.['name'] ?? this.claims()?.['preferred_username'] ?? ''));
-  readonly isAdmin = computed(() => this.roles().includes('ADMIN'));
-  /** Pharmacie du pharmacien connecté (claim pharmacyId). */
-  readonly ownPharmacyId = computed(() =>
-    this.roles().includes('PHARMACIST') ? ((this.claims()?.['pharmacyId'] as number | undefined) ?? null) : null,
-  );
-
-  /** Reprend une session déjà ouverte. L'application démarre même si Keycloak est arrêté. */
-  async init(): Promise<void> {
-    this.keycloak.onAuthRefreshSuccess = () => this.readToken();
-    this.keycloak.onAuthLogout = () => this.readToken();
-    try {
-      await this.keycloak.init({
-        onLoad: 'check-sso',
-        pkceMethod: 'S256',
-        silentCheckSsoRedirectUri: `${location.origin}/silent-check-sso.html`,
-        silentCheckSsoFallback: false,
-        checkLoginIframe: false,
-        messageReceiveTimeout: 3000,
-      });
-    } catch (error) {
-      console.warn('Keycloak ne répond pas : seules les pages publiques sont utilisables', error);
+  /**
+   * Reprend la session existante. L'application ne l'attend que si elle revient de Keycloak, dont la réponse
+   * est dans l'URL ; sinon les pages publiques s'affichent tout de suite, même si Keycloak est arrêté.
+   */
+  init(): Promise<void> | void {
+    this.ready = this.connect().then(
+      () => this.refreshUser(),
+      (error) => console.warn('Keycloak injoignable, navigation sans compte', error),
+    );
+    if (location.hash.includes('state=')) {
+      return this.ready;
     }
-    this.readToken();
   }
 
-  login(): Promise<void> {
-    return this.keycloak.login({ redirectUri: location.href });
+  canManage(pharmacyId: number): boolean {
+    const user = this.user();
+    return this.isAdmin() || (!!user?.roles.includes('PHARMACIST') && user.pharmacyId === pharmacyId);
   }
 
-  logout(): Promise<void> {
-    return this.keycloak.logout({ redirectUri: `${location.origin}/` });
+  async login(path = location.pathname + location.search): Promise<void> {
+    await this.ready;
+    await this.keycloak?.login({ redirectUri: location.origin + path });
   }
 
-  /** Jeton valable encore au moins 30 secondes, renouvelé si besoin ; undefined sans session. */
+  async logout(): Promise<void> {
+    await this.keycloak?.logout({ redirectUri: location.origin });
+  }
+
+  /** Jeton encore valable au moins 30 s, renouvelé si besoin ; undefined sans session. */
   async token(): Promise<string | undefined> {
-    if (!this.keycloak.authenticated) return undefined;
+    if (!this.keycloak?.authenticated) {
+      return undefined;
+    }
     try {
       await this.keycloak.updateToken(30);
     } catch {
-      this.keycloak.clearToken(); // session fermée côté Keycloak
+      this.keycloak.clearToken(); // session expirée côté Keycloak
     }
     return this.keycloak.token;
   }
 
-  private readToken(): void {
-    this.claims.set(this.keycloak.authenticated ? (this.keycloak.tokenParsed ?? null) : null);
+  async isAuthenticated(): Promise<boolean> {
+    await this.ready;
+    return this.user() !== null;
+  }
+
+  private async connect(): Promise<void> {
+    const { keycloakUrl } = await (await fetch('/config.json')).json();
+    this.keycloak = new Keycloak({ url: keycloakUrl, realm: 'pharmap', clientId: 'pharmap-web' });
+    this.keycloak.onAuthRefreshSuccess = () => this.refreshUser();
+    this.keycloak.onAuthLogout = () => this.refreshUser();
+    await this.keycloak.init({
+      onLoad: 'check-sso',
+      pkceMethod: 'S256',
+      silentCheckSsoRedirectUri: `${location.origin}/silent-check-sso.html`,
+      silentCheckSsoFallback: false,
+      checkLoginIframe: false,
+      messageReceiveTimeout: 3000,
+    });
+  }
+
+  private refreshUser(): void {
+    const claims = this.keycloak?.authenticated ? this.keycloak.tokenParsed : undefined;
+    this.user.set(
+      claims
+        ? {
+            name: claims['name'] ?? claims['preferred_username'],
+            roles: claims.realm_access?.roles ?? [],
+            pharmacyId: claims['pharmacyId'],
+            username: claims['preferred_username'],
+            issuer: claims.iss,
+            expiresAt: claims.exp ? new Date(claims.exp * 1000) : undefined,
+          }
+        : null,
+    );
   }
 }

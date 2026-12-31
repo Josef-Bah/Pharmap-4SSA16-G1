@@ -2,6 +2,10 @@
 spring:
   application:
     name: reservation-service
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
   cloud:
     config:
       enabled: false
@@ -10,8 +14,12 @@ spring:
     username: sa
     password:
   jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
       ddl-auto: create-drop
 eureka:
   client:
+    enabled: false
+reservation:
+  integrations:
     enabled: false

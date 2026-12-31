@@ -1,0 +1,89 @@
+<p><a routerLink="/pharmacies">Retour à la liste</a></p>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (pharmacy(); as p) {
+  <section class="panel row between">
+    <div>
+      <h2>{{ p.name }}</h2>
+      <div>{{ p.address }}, {{ p.city }}</div>
+      <div class="muted">
+        Tél. {{ p.phone ?? 'non renseigné' }}, licence {{ p.licenseNumber }}, position {{ p.latitude }} / {{ p.longitude }}
+      </div>
+    </div>
+    <div class="row">
+      @if (canManage()) {
+        <a class="button" [routerLink]="['/pharmacies', p.id, 'edit']">Modifier</a>
+      }
+      @if (auth.isAdmin() && confirmingDelete()) {
+        <button class="primary" type="button" (click)="remove()">Confirmer la suppression</button>
+        <button type="button" (click)="confirmingDelete.set(false)">Annuler</button>
+      } @else if (auth.isAdmin()) {
+        <button type="button" (click)="confirmingDelete.set(true)">Supprimer</button>
+      }
+    </div>
+  </section>
+
+  <div class="columns">
+    <section class="panel">
+      <h3>Horaires d'ouverture</h3>
+      <table>
+        <tbody>
+          @for (h of hours(); track $index) {
+            <tr>
+              <td>{{ dayName(h.dayOfWeek) }}</td>
+              <td>{{ h.openTime.slice(0, 5) }} à {{ h.closeTime.slice(0, 5) }}</td>
+              @if (canManage()) {
+                <td><button type="button" (click)="removeSlot(h)">Retirer</button></td>
+              }
+            </tr>
+          } @empty {
+            <tr><td class="muted">Aucun horaire déclaré.</td></tr>
+          }
+        </tbody>
+      </table>
+      @if (canManage()) {
+        <form class="row" (ngSubmit)="addSlot()">
+          <label>
+            Jour
+            <select name="day" [(ngModel)]="day">
+              @for (d of days; track d[0]) {
+                <option [value]="d[0]">{{ d[1] }}</option>
+              }
+            </select>
+          </label>
+          <label>Ouverture <input name="open" type="time" required [(ngModel)]="open" /></label>
+          <label>Fermeture <input name="close" type="time" required [(ngModel)]="close" /></label>
+          <button type="submit">Ajouter la plage</button>
+        </form>
+      }
+    </section>
+
+    <section class="panel">
+      <h3>Gardes</h3>
+      <table>
+        <tbody>
+          @for (d of duties(); track d.id) {
+            <tr>
+              <td>du {{ d.startDate }} au {{ d.endDate }}</td>
+              @if (canManage()) {
+                <td><button type="button" (click)="removeDuty(d)">Retirer</button></td>
+              }
+            </tr>
+          } @empty {
+            <tr><td class="muted">Aucune garde planifiée.</td></tr>
+          }
+        </tbody>
+      </table>
+      @if (canManage()) {
+        <form class="row" (ngSubmit)="addDuty()">
+          <label>Du <input name="start" type="date" required [(ngModel)]="start" /></label>
+          <label>Au <input name="end" type="date" required [(ngModel)]="end" /></label>
+          <button type="submit" [disabled]="!start() || !end()">Ajouter la garde</button>
+        </form>
+      }
+    </section>
+  </div>
+}

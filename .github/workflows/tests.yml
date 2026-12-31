@@ -1,0 +1,40 @@
+# Lance les tests à chaque push et à chaque pull request
+name: Tests
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [pharmacy-service, notification-service, api-gateway, eureka-server, config-server]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25, cache: maven }
+      - run: mvn -B -ntp verify
+        working-directory: Backend/${{ matrix.service }}
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: Frontend/pharmap-web }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: Frontend/pharmap-web/package-lock.json }
+      - run: npm ci
+      - run: npx ng test --watch=false
+      - run: npx ng build
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet

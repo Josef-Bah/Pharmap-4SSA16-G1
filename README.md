@@ -27,8 +27,9 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 
 | Composant | Technologie | Port |
 |---|---|---|
-| API Gateway | Spring Cloud Gateway | 8080 |
-| Eureka | Spring Cloud Netflix Eureka | 8761 |
+| API Gateway | Spring Cloud Gateway | 8085 |
+| Eureka (pair 1) | Spring Cloud Netflix Eureka | 8763 |
+| Eureka (pair 2) | Spring Cloud Netflix Eureka | 8764 |
 | Config Server | Spring Cloud Config | 8888 |
 | Keycloak | Keycloak 26 | 8180 |
 | RabbitMQ | RabbitMQ 3.13 | 5672 / 15672 |
@@ -36,77 +37,24 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 | drug-catalog-service | Spring Boot · MySQL | 8082 |
 | stock-service | Spring Boot · MySQL | 8083 |
 | prescription-service | Spring Boot · MySQL | 8084 |
-| reservation-service | Spring Boot · MySQL | 8085 |
+| reservation-service | Spring Boot · MySQL | 8089 |
 | notification-service | Spring Boot · MongoDB | 8086 |
 
 - Communication **synchrone** : OpenFeign + Resilience4j (circuit breaker, fallback).
 - Communication **asynchrone** : RabbitMQ (exchange `pharmap.events`).
 
-## Captures Eureka
-
-Les deux tableaux confirment la réplication des deux nœuds Eureka et des deux instances Stock Service (`8083` et `8087`).
-
-### Eureka sur le port 8761
-
-![Dashboard Eureka 8761](Documentation/Captures/eureka-8761.png)
-
-### Eureka sur le port 8762
-
-![Dashboard Eureka 8762](Documentation/Captures/eureka-8762.png)
-
-## Captures Actuator
-
-### Santé du service
-
-![Actuator health](Documentation/Captures/actuator-health.png)
-
-### Informations du service
-
-![Actuator info](Documentation/Captures/actuator-info.png)
-
-### Métriques disponibles
-
-![Actuator metrics](Documentation/Captures/actuator-metrics.png)
-
-### Requêtes HTTP
-
-![Actuator requêtes HTTP](Documentation/Captures/actuator-http-requests.png)
-
-## Atelier RabbitMQ et homework Stock
-
-`job-service` publie `Nouvelle offre disponible : <nom>` vers la file durable `jobQueue`;
-`candidat-service` consomme la notification et l'écrit dans ses logs. Les captures montrent
-un message conservé quand le consommateur est arrêté, puis consommé après son redémarrage.
-
-### File `jobQueue` en attente du consommateur
-
-![RabbitMQ jobQueue avec un message prêt](Documentation/Captures/rabbitmq-jobqueue-ready.png)
-
-### Création de l'offre (HTTP 201)
-
-![Création d'une offre depuis Swagger](Documentation/Captures/rabbitmq-job-created.png)
-
-### File après redémarrage du consommateur
-
-![RabbitMQ jobQueue après consommation](Documentation/Captures/rabbitmq-jobqueue-consumed.png)
-
-Le homework de **Mohamed Rayen Souayah — Stock Service** comprend quatre parcours synchrones
-(recherche par médicament, inventaire pharmacie, mise à jour contrôlée par deux services,
-vérification d'une quantité d'achat par deux services) et trois événements asynchrones
-(`stock.replenished`, `stock.low`, `stock.out`). Les contrats et scénarios sont détaillés dans
-[`Backend/stock-service/README.md`](Backend/stock-service/README.md).
-
 ## 4. Structure du dépôt
 
 ```
+keycloak/           realm importé au démarrage de Keycloak
 Backend/            un projet Maven par microservice + eureka-server, config-server, api-gateway
 Frontend/           application Angular
 Documentation/
   Presentation/     support de présentation
   Diagrams/         architecture, cas d'utilisation, données, séquences (Mermaid + SVG)
-  Captures/         captures des dashboards Eureka
   0X-*.md           dossier de conception
-docker-compose.yml  bases de données, RabbitMQ, Keycloak
+equipe/             correctifs des services de l'équipe et vérification de bout en bout
+docker-compose.yml  toute l'application
 ```
 
 ## 5. Documentation de conception
@@ -121,23 +69,21 @@ docker-compose.yml  bases de données, RabbitMQ, Keycloak
 | [5. API REST](Documentation/05-api-rest.md) | endpoints |
 | [6. Architecture technique](Documentation/06-architecture.md) | stack, sécurité, ports |
 | [7. Organisation, planning, risques](Documentation/07-organisation-planning-risques.md) | |
-| [8. Partie individuelle](Documentation/08-conception-individuelle.md) | diagramme de classes, interactions, contrat d'API de chaque service |
-| [Script oral (1 min / étudiant)](Documentation/Presentation/Script_Oral_1min.md) | |
+| [8. Dockerisation](Documentation/08-dockerisation.md) | toute l'application, Docker Hub, load balancing |
+| [9. Sécurité Keycloak](Documentation/09-securite-keycloak.md) | realm, rôles, jetons, droits |
 
 ## 6. Lancer le projet en local
 
-**Prérequis** : JDK 17, Maven 3.9+ (ou les `mvnw` fournis), Docker Desktop, Node.js (pour le front).
+**Prérequis** : JDK 25, Maven 3.9+ (ou les `mvnw` fournis), Docker Desktop, Node.js (pour le front).
 
 ```bash
 # 1. Infrastructure : choisir ce dont on a besoin...
-docker compose up -d mysql-pharmacy rabbitmq     # exemple pour pharmacy-service
-# ... ou tout démarrer
-docker compose up -d
+docker compose up -d mysql-pharmacy rabbitmq keycloak     # exemple pour pharmacy-service
 
 # 2. Infrastructure Spring Cloud (dans cet ordre, depuis l'IDE ou en ligne de commande)
-cd Backend/eureka-server && ./mvnw spring-boot:run     # http://localhost:8761
+cd Backend/eureka-server && ./mvnw spring-boot:run     # http://localhost:8763 (second nœud : port 8764)
 cd Backend/config-server && ./mvnw spring-boot:run     # http://localhost:8888
-cd Backend/api-gateway   && ./mvnw spring-boot:run     # http://localhost:8080
+cd Backend/api-gateway   && ./mvnw spring-boot:run     # http://localhost:8085
 
 # 3. Un microservice (exemple)
 cd Backend/pharmacy-service && ./mvnw spring-boot:run # Swagger : http://localhost:8081/swagger-ui.html
@@ -145,9 +91,53 @@ cd Backend/pharmacy-service && ./mvnw spring-boot:run # Swagger : http://localho
 
 Chaque microservice démarre **seul** : Eureka et le Config Server sont optionnels en développement. Les services dépendant d'autres services sont testés avec des *stubs* (voir [CONTRIBUTING.md](CONTRIBUTING.md)). Les tests (`./mvnw test`) n'ont besoin d'aucune infrastructure (H2 en mémoire).
 
+### Démonstration Eureka à deux nœuds (PowerShell)
+
+Dans deux terminaux distincts, depuis `Backend\eureka-server`, lancer une instance sur chaque port :
+
+```powershell
+$env:SERVER_PORT = "8763"
+$env:EUREKA_PEERS = "http://localhost:8764/eureka/"
+.\mvnw.cmd spring-boot:run
+```
+
+```powershell
+$env:SERVER_PORT = "8764"
+$env:EUREKA_PEERS = "http://localhost:8763/eureka/"
+.\mvnw.cmd spring-boot:run
+```
+
+Les nœuds se répliquent automatiquement. Démarrer ensuite les microservices de l'équipe ; leur état est visible aux deux adresses : [dashboard Eureka 8763](http://localhost:8763) et [dashboard Eureka 8764](http://localhost:8764). Pour la démonstration de la haute disponibilité, lancer deux instances de `pharmacy-service` (`8081` et `8087`) et deux de `stock-service` (`8083` et `8088`) dans des terminaux distincts, avec leurs bases démarrées.
+
+Exemple pour démarrer la deuxième instance de `pharmacy-service` :
+
+```powershell
+cd Backend\pharmacy-service
+$env:SERVER_PORT = "8087"
+.\mvnw.cmd spring-boot:run
+```
+
+Pour `stock-service`, appliquer la même commande depuis `Backend\stock-service` avec `$env:SERVER_PORT = "8088"`.
+
+Pour les captures Actuator de `pharmacy-service`, consulter `/actuator/health`, `/actuator/info` et `/actuator/metrics` sur les ports `8081` et `8087`. Les endpoints configurés et les instructions de lancement sont documentés dans [Backend/pharmacy-service/README.md](Backend/pharmacy-service/README.md).
+
+### Captures de validation locale — `pharmacy-service`
+
+Les captures ci-dessous documentent le test local de MS1 : les deux registres Eureka (`8763` et `8764`) et deux instances de `pharmacy-service` (`8081` et `8087`). Elles ne remplacent pas la capture finale du dashboard avec tous les microservices de l'équipe démarrés.
+
+![Dashboard Eureka avec deux instances de pharmacy-service](Documentation/Screenshots/eureka-dashboard.png)
+
+Endpoints Actuator :
+
+| Health | Info | Metrics |
+|---|---|---|
+| ![Réponse Actuator health](Documentation/Screenshots/actuator-health.png) | ![Réponse Actuator info](Documentation/Screenshots/actuator-info.png) | ![Réponse Actuator metrics](Documentation/Screenshots/actuator-metrics.png) |
+
 **Port déjà utilisé ?** Chaque service lit son port dans la variable `SERVER_PORT` (ex. Oracle XE occupe souvent le 8080) : `SERVER_PORT=8088 ./mvnw spring-boot:run`. Mettre à jour le port du front en conséquence.
 
-La dockerisation complète (un seul `docker compose up` pour tout) est prévue en séance 9.
+### Avec Docker
+
+`docker compose up -d --build` lance toute l'application ; le site est sur http://localhost:4200. Avec `frontend` à la fin, seuls `pharmacy-service` et ce dont il dépend démarrent. Voir [Documentation/08-dockerisation.md](Documentation/08-dockerisation.md).
 
 ## 7. Organisation
 

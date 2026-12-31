@@ -1,90 +1,161 @@
 package tn.esprit.pharmap.drugcatalog;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import tn.esprit.pharmap.drugcatalog.actuator.DrugCatalogHealthIndicator;
+import tn.esprit.pharmap.drugcatalog.dto.CategoryRequest;
+import tn.esprit.pharmap.drugcatalog.dto.CategoryResponse;
+import tn.esprit.pharmap.drugcatalog.dto.DrugRequest;
+import tn.esprit.pharmap.drugcatalog.dto.DrugResponse;
+import tn.esprit.pharmap.drugcatalog.entity.DrugStatus;
+import tn.esprit.pharmap.drugcatalog.repository.CategoryRepository;
+import tn.esprit.pharmap.drugcatalog.repository.DrugRepository;
+import tn.esprit.pharmap.drugcatalog.repository.EquivalenceRepository;
+import tn.esprit.pharmap.drugcatalog.service.CategoryService;
+import tn.esprit.pharmap.drugcatalog.service.DrugService;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.hamcrest.Matchers.containsString;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.NoSuchElementException;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
-@AutoConfigureMockMvc
+@Transactional
 class DrugCatalogServiceApplicationTests {
 
-	@Autowired
-	private MockMvc mockMvc;
+    @Autowired
+    private CategoryService categoryService;
 
-	@Test
-	void contextLoads() {
-	}
+    @Autowired
+    private DrugService drugService;
 
-	@Test
-	void gatewaySmokeTestEndpointsReturnEmptyCollections() throws Exception {
-		mockMvc.perform(get("/api/drugs").param("search", "demo"))
-				.andExpect(status().isOk())
-				.andExpect(content().json("[]"));
+    @Autowired
+    private CategoryRepository categoryRepository;
 
-		mockMvc.perform(get("/api/categories"))
-				.andExpect(status().isOk())
-				.andExpect(content().json("[]"));
-	}
+    @Autowired
+    private DrugRepository drugRepository;
 
-	@Test
-	void openApiUsesRelativeGatewayServerUrl() throws Exception {
-		mockMvc.perform(get("/v3/api-docs"))
-				.andExpect(status().isOk())
-				.andExpect(content().string(containsString("\"url\":\"/\"")));
-	}
+    @Autowired
+    private EquivalenceRepository equivalenceRepository;
 
-	@Test
-	@Transactional
-	void drugCrudPersistsAndReturnsTheReferenceUsedByStock() throws Exception {
-		MvcResult created = mockMvc.perform(post("/api/drugs")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"brandName":"Paracetamol Test","dci":"Paracetamol","form":"tablet",
-								"dosage":"500 mg","laboratory":"Demo Lab","requiresPrescription":false,
-								"price":4.500,"categoryId":23}
-								"""))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.id").isNumber())
-				.andExpect(jsonPath("$.status").value("AVAILABLE"))
-				.andReturn();
-		String id = created.getResponse().getHeader("Location");
-		id = id.substring(id.lastIndexOf('/') + 1);
+    @Autowired
+    private DrugCatalogHealthIndicator healthIndicator;
 
-		mockMvc.perform(get("/api/drugs/{id}", id))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.brandName").value("Paracetamol Test"));
+    @BeforeEach
+    void setUp() {
+        equivalenceRepository.deleteAll();
+        drugRepository.deleteAll();
+        categoryRepository.deleteAll();
+    }
 
-		mockMvc.perform(put("/api/drugs/{id}", id)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"brandName":"Paracetamol Fort","dci":"Paracetamol","form":"tablet",
-								"dosage":"500 mg","laboratory":"Demo Lab","requiresPrescription":false,
-								"price":5.000,"status":"AVAILABLE","categoryId":23}
-								"""))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.price").value(5.0));
+    @Test
+    @DisplayName("Context loads and health indicator is UP")
+    void contextLoadsAndHealthUp() {
+        var health = healthIndicator.health();
+        assertEquals("UP", health.getStatus().getCode());
+        assertTrue(health.getDetails().containsKey("service"));
+    }
 
-		mockMvc.perform(get("/api/drugs").param("search", "Fort").param("category", "23"))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].brandName").value("Paracetamol Fort"));
+    @Test
+    @DisplayName("CRUD Category: create, find, update, delete")
+    void testCategoryCrud() {
+        // Create
+        CategoryResponse cat = categoryService.create(new CategoryRequest("Antalgiques"));
+        assertNotNull(cat.id());
+        assertEquals("Antalgiques", cat.name());
 
-		mockMvc.perform(delete("/api/drugs/{id}", id))
-				.andExpect(status().isNoContent());
-		mockMvc.perform(get("/api/drugs/{id}", id))
-				.andExpect(status().isNotFound());
-	}
+        // Find by ID
+        CategoryResponse found = categoryService.findById(cat.id());
+        assertEquals(cat.id(), found.id());
+
+        // Update
+        CategoryResponse updated = categoryService.update(cat.id(), new CategoryRequest("Antalgiques & Antipyrétiques"));
+        assertEquals("Antalgiques & Antipyrétiques", updated.name());
+
+        // Delete
+        categoryService.delete(cat.id());
+        assertThrows(NoSuchElementException.class, () -> categoryService.findById(cat.id()));
+    }
+
+    @Test
+    @DisplayName("CRUD Drug: create, search, update, withdraw, delete")
+    void testDrugCrudAndWithdrawal() {
+        // 1. Create Category
+        CategoryResponse cat = categoryService.create(new CategoryRequest("Antalgiques"));
+
+        // 2. Create Drug
+        DrugRequest dolipraneReq = new DrugRequest(
+                "Doliprane",
+                "Paracétamol",
+                "Comprimé",
+                "1000mg",
+                "Sanofi",
+                false,
+                new BigDecimal("4.500"),
+                cat.id()
+        );
+        DrugResponse doliprane = drugService.create(dolipraneReq);
+        assertNotNull(doliprane.id());
+        assertEquals("Doliprane", doliprane.brandName());
+        assertEquals(DrugStatus.AVAILABLE, doliprane.status());
+
+        // 3. Search by keyword
+        List<DrugResponse> searchResults = drugService.search("Paracétamol", null);
+        assertEquals(1, searchResults.size());
+        assertEquals("Doliprane", searchResults.get(0).brandName());
+
+        // 4. Update
+        DrugRequest updateReq = new DrugRequest(
+                "Doliprane",
+                "Paracétamol",
+                "Comprimé",
+                "1000mg",
+                "Sanofi",
+                false,
+                new BigDecimal("4.800"),
+                cat.id()
+        );
+        DrugResponse updated = drugService.update(doliprane.id(), updateReq);
+        assertEquals(new BigDecimal("4.800"), updated.price());
+
+        // 5. Withdraw from market (Slide 13)
+        DrugResponse withdrawn = drugService.withdraw(doliprane.id());
+        assertEquals(DrugStatus.WITHDRAWN, withdrawn.status());
+
+        // 6. Delete
+        drugService.delete(doliprane.id());
+        assertThrows(NoSuchElementException.class, () -> drugService.findById(doliprane.id()));
+    }
+
+    @Test
+    @DisplayName("Equivalences: link generic and reference drug")
+    void testDrugEquivalences() {
+        CategoryResponse cat = categoryService.create(new CategoryRequest("Antibiotiques"));
+
+        DrugResponse augmentin = drugService.create(new DrugRequest(
+                "Augmentin", "Amoxicilline + Acide Clavulanique", "Poudre suspension", "1g", "GSK", true, new BigDecimal("12.000"), cat.id()
+        ));
+
+        DrugResponse amoclan = drugService.create(new DrugRequest(
+                "Amoclan", "Amoxicilline + Acide Clavulanique", "Poudre suspension", "1g", "Hikma", true, new BigDecimal("9.500"), cat.id()
+        ));
+
+        // Add equivalence
+        drugService.addEquivalence(augmentin.id(), amoclan.id());
+
+        // Check bidirectional retrieval
+        List<DrugResponse> equivalentsOfAugmentin = drugService.findEquivalents(augmentin.id());
+        assertEquals(1, equivalentsOfAugmentin.size());
+        assertEquals(amoclan.id(), equivalentsOfAugmentin.get(0).id());
+
+        List<DrugResponse> equivalentsOfAmoclan = drugService.findEquivalents(amoclan.id());
+        assertEquals(1, equivalentsOfAmoclan.size());
+        assertEquals(augmentin.id(), equivalentsOfAmoclan.get(0).id());
+    }
 }

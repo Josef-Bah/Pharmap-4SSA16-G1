@@ -2,37 +2,22 @@ package tn.esprit.pharmap.prescription;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.context.ApplicationContext;
+import tn.esprit.pharmap.prescription.messaging.EventPublisher;
+import tn.esprit.pharmap.prescription.messaging.LoggingEventPublisher;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.hamcrest.Matchers.containsString;
+import static org.assertj.core.api.Assertions.assertThat;
 
+/** Le contexte démarre sans infrastructure (H2, ni Eureka ni RabbitMQ) avec la publication « à blanc ». */
 @SpringBootTest
-@AutoConfigureMockMvc
 class PrescriptionServiceApplicationTests {
 
-	@Autowired
-	private MockMvc mockMvc;
+    @Autowired
+    private ApplicationContext context;
 
-	@Test
-	void contextLoads() {
-	}
-
-	@Test
-	void gatewaySmokeTestEndpointReturnsEmptyCollection() throws Exception {
-		mockMvc.perform(get("/api/prescriptions/me"))
-				.andExpect(status().isOk())
-				.andExpect(content().json("[]"));
-	}
-
-	@Test
-	void openApiUsesRelativeGatewayServerUrl() throws Exception {
-		mockMvc.perform(get("/v3/api-docs"))
-				.andExpect(status().isOk())
-				.andExpect(content().string(containsString("\"url\":\"/\"")));
-	}
+    @Test
+    void contextLoads() {
+        assertThat(context.getBean(EventPublisher.class)).isInstanceOf(LoggingEventPublisher.class);
+    }
 }

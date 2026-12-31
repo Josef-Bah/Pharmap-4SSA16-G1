@@ -20,20 +20,61 @@ spring:
     port: 5672
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+    # Court délai : un broker injoignable ne doit pas bloquer une requête HTTP
+    connection-timeout: 3s
+    listener:
+      simple:
+        # Un message illisible est écarté (et journalisé) au lieu d'être relivré sans fin
+        default-requeue-rejected: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Valeur exigée dans le claim iss : l'adresse publique de Keycloak
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          # Adresse où télécharger les clés publiques (différente dans Docker : http://keycloak:8080/...)
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
+
+pharmap:
+  # Nom de l'instance, renvoyé dans l'en-tête X-Served-By
+  instance-id: ${INSTANCE_ID:pharmacy-service:${server.port}}
+  seed:
+    # Jeu de données de démonstration (uniquement si la base est vide) ; SEED_DEMO_DATA=false pour le couper
+    enabled: ${SEED_DEMO_DATA:true}
 
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+      defaultZone: ${EUREKA_URL:http://localhost:8763/eureka/,http://localhost:8764/eureka/}
   instance:
-    prefer-ip-address: false
-    hostname: ${EUREKA_INSTANCE_HOST:localhost}
+    prefer-ip-address: true
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+  health:
+    config:
+      # Le Config Server est optionnel : son absence ne doit pas dégrader le statut Eureka.
+      enabled: false
+    rabbit:
+      # La publication d'événements est « au mieux » : un broker absent ne rend pas le service indisponible
+      enabled: false
+
+info:
+  app:
+    name: pharmacy-service
+    description: Gestion des pharmacies, horaires d'ouverture et gardes
+    version: 0.0.1-SNAPSHOT
 
 springdoc:
   swagger-ui:

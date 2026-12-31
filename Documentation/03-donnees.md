@@ -73,9 +73,9 @@
 
 | Entité | Champs |
 |---|---|
-| `alerts (document)` | { patientId, drugId, city, radiusKm, active, createdAt } |
-| `notifications (document)` | { userId, type, title, message, payload: {...}, read, createdAt } |
-| `events_log (document)` | { source, eventType, payload, receivedAt } |
+| `alerts (document)` | { patientId, drugId, drugName, city, createdAt }, unique par patient, médicament et ville |
+| `notifications (document)` | { recipient, type, title, message, payload: {...}, read, createdAt } ; `recipient` = `user:<id Keycloak>` ou `pharmacy:<id>` |
+| `events_log (document)` | { eventType, author, payload: {...}, notifications, receivedAt } |
 
 **Choix de la base :** MongoDB (technologie avancée imposée) : le contenu (payload) varie selon le type d'événement, fort volume d'écritures, schéma flexible orienté documents.
 

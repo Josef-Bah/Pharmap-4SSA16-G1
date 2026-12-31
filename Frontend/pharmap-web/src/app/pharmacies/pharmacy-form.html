@@ -1,0 +1,21 @@
+<h2>{{ editing ? 'Modifier la pharmacie' : 'Ajouter une pharmacie' }}</h2>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+<form class="panel" [formGroup]="form" (ngSubmit)="save()">
+  <div class="fields">
+    <label>Nom <input formControlName="name" /></label>
+    <label>Numéro de licence <input formControlName="licenseNumber" /></label>
+    <label>Adresse <input formControlName="address" /></label>
+    <label>Ville <input formControlName="city" /></label>
+    <label>Latitude <input type="number" step="any" formControlName="latitude" /></label>
+    <label>Longitude <input type="number" step="any" formControlName="longitude" /></label>
+    <label>Téléphone (facultatif, 8 à 15 chiffres) <input type="tel" formControlName="phone" /></label>
+  </div>
+  <div class="row">
+    <button class="primary" type="submit" [disabled]="form.invalid || saving()">Enregistrer</button>
+    <a class="button" [routerLink]="editing ? ['/pharmacies', id()] : ['/pharmacies']">Annuler</a>
+  </div>
+</form>

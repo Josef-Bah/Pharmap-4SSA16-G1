@@ -8,7 +8,7 @@ Le découpage suit les **capacités métier** (contextes bornés) et non les tab
 | MS2 | `drug-catalog-service` | Youssef Bahdoudi | Référentiel des médicaments | MySQL | 8082 |
 | MS3 | `stock-service` | Mohamed Rayen Souayah | Stock par pharmacie | MySQL | 8083 |
 | MS4 | `prescription-service` | Mohamed Dhia Rached | Ordonnances | MySQL | 8084 |
-| MS5 | `reservation-service` | Mehdi Ben Moussa | Réservations | MySQL | 8085 |
+| MS5 | `reservation-service` | Mehdi Ben Moussa | Réservations | MySQL | 8089 |
 | MS6 | `notification-service` | Groupe (commun) | Alertes et notifications (microservice commun, technologie avancée) | MongoDB | 8086 |
 
 ## Responsabilités

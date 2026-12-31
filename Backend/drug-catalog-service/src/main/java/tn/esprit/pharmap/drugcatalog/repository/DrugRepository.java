@@ -3,19 +3,24 @@ package tn.esprit.pharmap.drugcatalog.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import tn.esprit.pharmap.drugcatalog.domain.Drug;
+import org.springframework.stereotype.Repository;
+import tn.esprit.pharmap.drugcatalog.entity.Drug;
+import tn.esprit.pharmap.drugcatalog.entity.DrugStatus;
 
 import java.util.List;
 
+@Repository
 public interface DrugRepository extends JpaRepository<Drug, Long> {
 
-    @Query("""
-            select d from Drug d
-            where (:search is null
-                or lower(d.brandName) like lower(concat('%', :search, '%'))
-                or lower(d.dci) like lower(concat('%', :search, '%')))
-              and (:categoryId is null or d.categoryId = :categoryId)
-            order by d.brandName
-            """)
-    List<Drug> search(@Param("search") String search, @Param("categoryId") Long categoryId);
+    List<Drug> findByCategoryId(Long categoryId);
+
+    List<Drug> findByStatus(DrugStatus status);
+
+    @Query("SELECT d FROM Drug d WHERE " +
+           "(:search IS NULL OR LOWER(d.brandName) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "                  OR LOWER(d.dci) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
+           "(:categoryId IS NULL OR d.category.id = :categoryId)")
+    List<Drug> searchDrugs(@Param("search") String search, @Param("categoryId") Long categoryId);
+
+    boolean existsByBrandNameIgnoreCaseAndDosageIgnoreCase(String brandName, String dosage);
 }

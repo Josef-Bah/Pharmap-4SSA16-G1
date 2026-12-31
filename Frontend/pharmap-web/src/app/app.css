@@ -1,21 +1,16 @@
 header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 8px 32px;
-  padding: 12px 24px;
-  background: #fff;
+  padding: 16px 24px;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-h1 { margin: 0; font-size: 1.35rem; color: var(--brand); }
-nav { display: flex; flex-wrap: wrap; gap: 4px; }
-nav a {
-  padding: 8px 12px;
-  border-radius: 6px;
-  color: var(--ink);
-  text-decoration: none;
-}
-nav a:hover { background: var(--soft); }
-nav a.active { background: var(--brand); color: #fff; }
-.account { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: .9rem; }
-main { max-width: 1120px; margin: 0 auto; padding: 24px; }
+h1 { margin: 0; font-size: 1.4rem; }
+h1 a { color: var(--brand); text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+nav a { padding: 4px 0; color: var(--ink); text-decoration: none; border-bottom: 2px solid transparent; }
+nav a.active { border-color: var(--brand); font-weight: 600; }
+.account { display: flex; align-items: baseline; gap: 12px; margin-left: auto; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px; }

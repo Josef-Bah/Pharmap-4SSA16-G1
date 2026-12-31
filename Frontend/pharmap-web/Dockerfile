@@ -1,17 +1,18 @@
-# Image Docker du front Pharmap (Angular servi par nginx)
-# Construction : docker build -t pharmap-web .
+# syntax=docker/dockerfile:1
 
-# ---------- Etape 1 : compiler l'application Angular ----------
+# ---------- Étape 1 : compilation de l'application Angular ----------
 FROM node:24-alpine AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
 RUN npm run build
 
-# ---------- Etape 2 : image finale, nginx et les fichiers compiles ----------
-FROM nginx:1.28-alpine
-RUN mkdir -p /var/log/pharmap
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# ---------- Étape 2 : fichiers statiques servis par nginx ----------
+FROM nginx:1.29-alpine
+# Modèle : l'image nginx y remplace ${KEYCLOAK_URL} à chaque démarrage
+ENV KEYCLOAK_URL=http://localhost:8180 NGINX_ENVSUBST_FILTER=^KEYCLOAK_
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /build/dist/pharmap-web/browser /usr/share/nginx/html
+RUN mkdir -p /var/log/pharmap
 EXPOSE 80

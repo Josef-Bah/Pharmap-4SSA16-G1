@@ -1,0 +1,33 @@
+<h2>{{ isPharmacist ? 'Réservations de ma pharmacie' : 'Mes réservations' }}</h2>
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+<section class="panel table-wrap">
+  <table>
+    <thead><tr><th>N°</th><th>Médicament</th><th>Quantité</th><th>État</th><th>À retirer avant</th><th></th></tr></thead>
+    <tbody>
+      @for (r of reservations(); track r.id) {
+        <tr>
+          <td>{{ r.id }}</td>
+          <td>{{ drugs().get(r.drugId) ?? 'n° ' + r.drugId }}</td>
+          <td>{{ r.quantity }}</td>
+          <td>{{ labels[r.status] }}</td>
+          <td>{{ r.expiresAt | date: 'dd/MM HH:mm' }}</td>
+          <td><div class="row">
+            @if (isPharmacist && r.status === 'PENDING') {
+              <button class="primary" type="button" (click)="apply(r, 'accept')">Accepter</button>
+            }
+            @if (isPharmacist && r.status === 'ACCEPTED') {
+              <button class="primary" type="button" (click)="apply(r, 'pickup')">Confirmer le retrait</button>
+            }
+            @if (r.status === 'PENDING' || r.status === 'ACCEPTED') {
+              <button type="button" (click)="apply(r, 'cancel')">Annuler</button>
+            }
+          </div></td>
+        </tr>
+      } @empty {
+        <tr><td colspan="6">Aucune réservation.</td></tr>
+      }
+    </tbody>
+  </table>
+</section>

@@ -1,0 +1,100 @@
+<h2>Médicaments</h2>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+@if (done()) {
+  <p class="success" role="status">{{ done() }}</p>
+}
+
+<section class="panel table-wrap">
+  <table>
+    <thead><tr><th>Médicament</th><th>Prix (DT)</th><th>Ordonnance</th><th></th></tr></thead>
+    <tbody>
+      @for (d of drugs(); track d.id) {
+        <tr>
+          <td><strong>{{ d.brandName }}</strong><br />{{ d.dci }}, {{ d.form }} {{ d.dosage }}</td>
+          <td>{{ d.price }}</td>
+          <td>{{ d.requiresPrescription ? 'obligatoire' : 'non' }}</td>
+          <td><button type="button" (click)="select(d)">Disponibilité</button></td>
+        </tr>
+      } @empty {
+        <tr><td colspan="4">Aucun médicament au catalogue.</td></tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+@if (selected(); as drug) {
+  <section class="panel table-wrap">
+    <h3>{{ drug.brandName }} : où le trouver</h3>
+    @if (stocks().length) {
+      @if (isPatient()) {
+        <label class="narrow">Quantité à réserver
+          <input type="number" min="1" name="quantity" [(ngModel)]="quantity" />
+        </label>
+      }
+      <table>
+        <thead><tr><th>Pharmacie</th><th>Ville</th><th>Disponible</th><th></th></tr></thead>
+        <tbody>
+          @for (s of stocks(); track s.pharmacyId) {
+            @let pharmacy = pharmacies().get(s.pharmacyId);
+            <tr>
+              <td><a [routerLink]="['/pharmacies', s.pharmacyId]">{{ pharmacy?.name ?? 'Pharmacie ' + s.pharmacyId }}</a></td>
+              <td>{{ pharmacy?.city }}</td>
+              <td>{{ s.available }}</td>
+              <td>
+                @if (isPatient()) {
+                  <button class="primary" type="button" (click)="reserve(s)">Réserver</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p>En rupture dans toutes les pharmacies.</p>
+    }
+
+    @if (!auth.user()) {
+      <p>Connectez-vous pour réserver ou créer une alerte.</p>
+    }
+    @if (isPatient()) {
+      <form class="row" (ngSubmit)="subscribe(drug)">
+        <label>M'alerter au retour en stock
+          <input name="city" placeholder="Toutes les villes" [(ngModel)]="city" />
+        </label>
+        <button type="submit">Créer l'alerte</button>
+      </form>
+    }
+    @if (ownPharmacy(); as pharmacyId) {
+      <form class="row" (ngSubmit)="updateStock(drug, pharmacyId)">
+        <label>Stock de {{ pharmacies().get(pharmacyId)?.name ?? 'ma pharmacie' }}
+          <input type="number" min="0" name="newStock" [(ngModel)]="newStock" />
+        </label>
+        <button class="primary" type="submit">Mettre à jour</button>
+      </form>
+    }
+  </section>
+}
+
+@if (auth.isAdmin()) {
+  <form class="panel" (ngSubmit)="add()" #form="ngForm">
+    <h3>Ajouter un médicament</h3>
+    <div class="row">
+      <label>Nom <input name="brandName" required [(ngModel)]="draft.brandName" /></label>
+      <label>Substance (DCI) <input name="dci" required [(ngModel)]="draft.dci" /></label>
+      <label>Forme <input name="form" required [(ngModel)]="draft.form" /></label>
+      <label>Dosage <input name="dosage" required [(ngModel)]="draft.dosage" /></label>
+      <label>Laboratoire <input name="laboratory" required [(ngModel)]="draft.laboratory" /></label>
+      <label>Prix (DT) <input type="number" min="0" step="0.001" name="price" required [(ngModel)]="draft.price" /></label>
+      <label>Ordonnance
+        <select name="requiresPrescription" [(ngModel)]="draft.requiresPrescription">
+          <option [ngValue]="false">Non</option>
+          <option [ngValue]="true">Obligatoire</option>
+        </select>
+      </label>
+      <button class="primary" type="submit" [disabled]="form.invalid">Ajouter</button>
+    </div>
+  </form>
+}

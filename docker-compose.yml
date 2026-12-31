@@ -1,15 +1,16 @@
-# Pharmap - infrastructure locale (bases de données, broker, Keycloak)
-# Chaque membre lance UNIQUEMENT ce dont il a besoin, par exemple :
-#   docker compose up -d mysql-pharmacy rabbitmq
-# Tout lancer :  docker compose up -d
-# Les microservices Spring Boot eux-mêmes tournent depuis l'IDE (ils seront
-# dockerisés en séance 9 : voir la section "apps" en bas du fichier).
+# Pharmap - infrastructure et applications conteneurisées
+#   docker compose up -d --build                      toute l'application
+#   docker compose up -d --build frontend             pharmacy-service et ce dont il dépend
+#   docker compose up -d mysql-pharmacy rabbitmq keycloak   l'infrastructure seule (service lancé depuis l'IDE)
+# Détails : Documentation/08-dockerisation.md
 
 name: pharmap
 
 x-mysql: &mysql-base
   image: mysql:8.4
   restart: unless-stopped
+  # Cinq bases sur un même PC : mémoire réduite
+  command: ["--performance-schema=OFF", "--innodb-buffer-pool-size=64M"]
   environment: &mysql-env
     MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
     MYSQL_USER: ${DB_USER:-pharmap}
@@ -20,6 +21,79 @@ x-mysql: &mysql-base
     timeout: 5s
     retries: 10
 
+# ---------- Socle commun des applications Spring Boot ----------
+x-spring: &spring-base
+  restart: unless-stopped
+  mem_limit: 512m
+
+x-spring-env: &spring-env
+  JAVA_TOOL_OPTIONS: -XX:+UseSerialGC -XX:MaxRAMPercentage=50
+  EUREKA_URL: http://eureka-server-1:8763/eureka/,http://eureka-server-2:8764/eureka/
+  # Délais raccourcis : une instance ajoutée ou arrêtée est prise en compte en quelques secondes
+  EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS: 5
+  EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS: 5
+  EUREKA_INSTANCE_LEASE_EXPIRATION_DURATION_IN_SECONDS: 15
+
+x-healthcheck: &spring-healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 60s
+  start_interval: 3s
+
+# ---------- Communs à tous les microservices métier ----------
+x-service-env: &service-env
+  <<: *spring-env
+  CONFIG_SERVER_URL: http://config-server:8888
+  DB_USER: ${DB_USER:-pharmap}
+  DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+  RABBITMQ_HOST: rabbitmq
+  KEYCLOAK_ISSUER_URI: &issuer-uri ${PUBLIC_KEYCLOAK_URL:-http://localhost:8180}/realms/pharmap
+  KEYCLOAK_JWK_SET_URI: &jwk-set-uri http://keycloak:8080/realms/pharmap/protocol/openid-connect/certs
+
+x-platform-deps: &platform-deps
+  rabbitmq: { condition: service_healthy }
+  eureka-server-1: { condition: service_healthy }
+  eureka-server-2: { condition: service_healthy }
+  config-server: { condition: service_healthy }
+  keycloak: { condition: service_healthy }
+
+# Service d'un coéquipier, construit avec le correctif equipe/<service>.patch ; sa branche n'est pas modifiée
+x-patched-dockerfile: &patched-dockerfile |
+  FROM maven:3.9-eclipse-temurin-21 AS build
+  ARG SERVICE
+  WORKDIR /build
+  COPY . .
+  COPY --from=equipe $${SERVICE}.patch /tmp/service.patch
+  RUN git apply /tmp/service.patch
+  RUN --mount=type=cache,id=pharmap-m2,target=/root/.m2,sharing=locked mvn -B -ntp -Dmaven.test.skip=true package
+  FROM eclipse-temurin:21-jre-alpine
+  WORKDIR /app
+  RUN addgroup -S pharmap && adduser -S pharmap -G pharmap
+  COPY --from=build /build/target/*-SNAPSHOT.jar app.jar
+  USER pharmap
+  ENTRYPOINT ["java", "-jar", "app.jar"]
+
+# ---------- pharmacy-service : même définition pour toutes ses instances ----------
+x-pharmacy: &pharmacy-base
+  <<: *spring-base
+  build: ./Backend/pharmacy-service
+  image: ${DOCKERHUB_USER:-pharmap}/pharmap-pharmacy-service:${IMAGE_TAG:-1.3.0}
+  # Aucun port publié : le service n'est joignable que par la Gateway
+  expose: ["8081"]
+  volumes: ["pharmacy-logs:/app/logs"]
+  healthcheck:
+    <<: *spring-healthcheck
+    test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health/readiness"]
+
+x-pharmacy-env: &pharmacy-env
+  <<: *service-env
+  DB_URL: jdbc:mysql://mysql-pharmacy:3306/pharmap_pharmacy?serverTimezone=UTC
+
+x-pharmacy-deps: &pharmacy-deps
+  <<: *platform-deps
+  mysql-pharmacy: { condition: service_healthy }
+
 services:
   # ---------- Une base MySQL PAR microservice (aucune base partagée) ----------
   mysql-pharmacy:
@@ -28,6 +102,12 @@ services:
     environment:
       <<: *mysql-env
       MYSQL_DATABASE: pharmap_pharmacy
+    healthcheck:
+      # En TCP : pendant sa première initialisation, MySQL ne répond que sur le socket local
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     ports: ["3307:3306"]
     volumes: ["mysql-pharmacy-data:/var/lib/mysql"]
 
@@ -74,28 +154,307 @@ services:
     restart: unless-stopped
     ports: ["27017:27017"]
     volumes: ["mongodb-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+      start_interval: 3s
 
   # ---------- Messagerie asynchrone ----------
   rabbitmq:
     image: rabbitmq:3.13-management
     container_name: pharmap-rabbitmq
+    # Nom fixe : RabbitMQ range ses données sous le nom de la machine
+    hostname: rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+      start_interval: 3s
     restart: unless-stopped
     ports:
       - "5672:5672"     # AMQP
-      - "15672:15672"   # console web (guest / guest)
+      - "${RABBITMQ_CONSOLE_PORT:-15672}:15672"   # console web (guest / guest)
     volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
 
-  # ---------- Sécurité (utilisée à partir de la séance 8) ----------
+  # ---------- Sécurité : realm pharmap importé au premier démarrage ----------
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     container_name: pharmap-keycloak
     restart: unless-stopped
-    command: ["start-dev"]
+    command: ["start-dev", "--import-realm"]
     environment:
+      # Claim iss toujours identique, que le jeton soit demandé depuis le PC ou depuis un conteneur
+      KC_HOSTNAME: ${PUBLIC_KEYCLOAK_URL:-http://localhost:8180}
+      # Adresse du front, reprise dans pharmap-realm.json (retour après connexion)
+      FRONT_URL: ${PUBLIC_FRONT_URL:-http://localhost:4200}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
     ports: ["8180:8080"]
-    volumes: ["keycloak-data:/opt/keycloak/data"]
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/pharmap-realm.json:/opt/keycloak/data/import/pharmap-realm.json:ro
+    healthcheck:
+      # L'image ne contient ni curl ni wget : requête HTTP en bash sur le port de supervision
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+      start_interval: 3s
+
+  # ---------- Registre Eureka : deux nœuds qui se répliquent ----------
+  eureka-server-1:
+    <<: *spring-base
+    build: ./Backend/eureka-server
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.3.0}
+    container_name: pharmap-eureka-server-1
+    environment:
+      <<: *spring-env
+      SERVER_PORT: 8763
+      EUREKA_HOST: eureka-server-1
+      # Au démarrage, copier le registre de l'autre nœud (désactivé par Spring quand Eureka ne s'inscrit pas)
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_SERVER_REGISTRY_SYNC_RETRIES: 5
+      EUREKA_PEERS: http://eureka-server-2:8764/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_SERVER_RESPONSE_CACHE_UPDATE_INTERVAL_MS: 3000
+      LOGGING_FILE_NAME: /app/logs/eureka-server-1.log
+    ports: ["8763:8763"]
+    volumes: ["eureka-logs:/app/logs"]
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8763/actuator/health"]
+
+  eureka-server-2:
+    <<: *spring-base
+    build: ./Backend/eureka-server
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.3.0}
+    container_name: pharmap-eureka-server-2
+    environment:
+      <<: *spring-env
+      SERVER_PORT: 8764
+      EUREKA_HOST: eureka-server-2
+      # Au démarrage, copier le registre de l'autre nœud (désactivé par Spring quand Eureka ne s'inscrit pas)
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_SERVER_REGISTRY_SYNC_RETRIES: 5
+      EUREKA_PEERS: http://eureka-server-1:8763/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_SERVER_RESPONSE_CACHE_UPDATE_INTERVAL_MS: 3000
+      LOGGING_FILE_NAME: /app/logs/eureka-server-2.log
+    ports: ["8764:8764"]
+    volumes: ["eureka-logs:/app/logs"]
+    depends_on:
+      eureka-server-1: { condition: service_healthy }
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8764/actuator/health"]
+
+  # ---------- Configuration partagée ----------
+  config-server:
+    <<: *spring-base
+    build: ./Backend/config-server
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-config-server:${IMAGE_TAG:-1.3.0}
+    container_name: pharmap-config-server
+    environment:
+      <<: *spring-env
+      LOGGING_FILE_NAME: /app/logs/config-server.log
+    ports: ["8888:8888"]
+    volumes: ["config-logs:/app/logs"]
+    depends_on:
+      eureka-server-1: { condition: service_healthy }
+      eureka-server-2: { condition: service_healthy }
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8888/actuator/health"]
+
+  # ---------- MS1 pharmacy-service : deux instances, une seule base ----------
+  pharmacy-service-1:
+    <<: *pharmacy-base
+    container_name: pharmap-pharmacy-service-1
+    environment:
+      <<: *pharmacy-env
+      INSTANCE_ID: pharmacy-service-1
+      LOGGING_FILE_NAME: /app/logs/pharmacy-service-1.log
+    depends_on: *pharmacy-deps
+
+  pharmacy-service-2:
+    <<: *pharmacy-base
+    container_name: pharmap-pharmacy-service-2
+    environment:
+      <<: *pharmacy-env
+      INSTANCE_ID: pharmacy-service-2
+      LOGGING_FILE_NAME: /app/logs/pharmacy-service-2.log
+      SEED_DEMO_DATA: "false"
+    depends_on:
+      <<: *pharmacy-deps
+      # La première instance crée le schéma et les données de démonstration
+      pharmacy-service-1: { condition: service_healthy }
+
+  # ---------- Services de l'équipe : construits depuis leur branche GitHub, à un commit précis ----------
+  # Pour prendre une version plus récente : changer le commit dans context et dans image.
+  drug-catalog-service:       # Youssef Bahdoudi
+    <<: *spring-base
+    build:
+      context: https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git#59716d52ee8fbd898720a22c0cc4f7c17b1334bd:Backend/drug-catalog-service
+      # Le correctif rend la lecture du catalogue publique, comme prévu (voir equipe/README.md)
+      additional_contexts: { equipe: ./equipe }
+      dockerfile_inline: *patched-dockerfile
+      args: { SERVICE: drug-catalog-service }
+    image: pharmap-equipe/drug-catalog-service:59716d5-corrige
+    container_name: pharmap-drug-catalog-service
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:mysql://mysql-drugcatalog:3306/pharmap_drugcatalog?serverTimezone=UTC
+      # Clé de démonstration (32 octets en Base64) qui chiffre les jetons en attente d'envoi
+      PHARMAP_TOKEN_ENCRYPTION_KEY: ${PHARMAP_TOKEN_ENCRYPTION_KEY:-cGhhcm1hcC1kZW1vLWtleS0zMi1ieXRlcy1sb25nISE=}
+    expose: ["8082"]
+    depends_on:
+      <<: *platform-deps
+      mysql-drugcatalog: { condition: service_healthy }
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8082/actuator/health"]
+
+  stock-service:              # Mohamed Rayen Souayah
+    <<: *spring-base
+    build: https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git#bea7b8105d2d87614cffce4978f6c8cea13ada25:Backend/stock-service
+    image: pharmap-equipe/stock-service:bea7b81
+    container_name: pharmap-stock-service
+    environment:
+      <<: *service-env
+      EUREKA_INSTANCE_HOST: stock-service
+      DB_URL: jdbc:mysql://mysql-stock:3306/pharmap_stock?serverTimezone=UTC
+      MESSAGING_ENABLED: "true"
+    expose: ["8083"]
+    depends_on:
+      <<: *platform-deps
+      mysql-stock: { condition: service_healthy }
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8083/actuator/health"]
+
+  prescription-service:       # Mohamed Dhia Rached
+    <<: *spring-base
+    build: https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git#f8b9405c835b2db56fa747708f008a554a6360f2:Backend/prescription-service
+    image: pharmap-equipe/prescription-service:f8b9405
+    container_name: pharmap-prescription-service
+    environment:
+      <<: *service-env
+      EUREKA_INSTANCE_HOST: prescription-service
+      DB_URL: jdbc:mysql://mysql-prescription:3306/pharmap_prescription?serverTimezone=UTC
+    expose: ["8084"]
+    depends_on:
+      <<: *platform-deps
+      mysql-prescription: { condition: service_healthy }
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8084/actuator/health/readiness"]
+
+  reservation-service:        # Mehdi Ben Moussa
+    <<: *spring-base
+    build:
+      context: https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git#03e4550907d12e90bcadacaedb28e728f9a1b017:Backend/reservation-service
+      # Le correctif transmet le jeton aux autres services et envoie son numéro à stock-service (voir equipe/README.md)
+      additional_contexts: { equipe: ./equipe }
+      dockerfile_inline: *patched-dockerfile
+      args: { SERVICE: reservation-service }
+    image: pharmap-equipe/reservation-service:03e4550-corrige
+    container_name: pharmap-reservation-service
+    environment:
+      <<: *service-env
+      SERVER_PORT: 8089
+      DB_URL: jdbc:mysql://mysql-reservation:3306/pharmap_reservation?serverTimezone=UTC
+      RESERVATION_SECURITY_ENABLED: "true"
+      JWT_ISSUER_URI: *issuer-uri
+      JWT_JWK_SET_URI: *jwk-set-uri
+    expose: ["8089"]
+    depends_on:
+      <<: *platform-deps
+      mysql-reservation: { condition: service_healthy }
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8089/actuator/health"]
+
+  # ---------- MS6 notification-service : service commun (MongoDB + RabbitMQ) ----------
+  notification-service:
+    <<: *spring-base
+    build: ./Backend/notification-service
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-notification-service:${IMAGE_TAG:-1.3.0}
+    container_name: pharmap-notification-service
+    environment:
+      <<: *service-env
+      MONGO_URI: mongodb://mongodb:27017/pharmap_notification
+      LOGGING_FILE_NAME: /app/logs/notification-service.log
+    expose: ["8086"]
+    volumes: ["notification-logs:/app/logs"]
+    depends_on:
+      <<: *platform-deps
+      mongodb: { condition: service_healthy }
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8086/actuator/health/readiness"]
+
+  # ---------- Point d'entrée unique ----------
+  api-gateway:
+    <<: *spring-base
+    build: ./Backend/api-gateway
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-api-gateway:${IMAGE_TAG:-1.3.0}
+    container_name: pharmap-api-gateway
+    environment:
+      <<: *spring-env
+      CONFIG_SERVER_URL: http://config-server:8888
+      KEYCLOAK_ISSUER_URI: *issuer-uri
+      KEYCLOAK_JWK_SET_URI: *jwk-set-uri
+      FRONT_URL: ${PUBLIC_FRONT_URL:-http://localhost:4200}
+      LB_STRATEGY: ${LB_STRATEGY:-round-robin}
+      SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
+      # Conserve l'hôte demandé : l'en-tête Location des créations pointe vers la Gateway, pas vers un conteneur
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_DEFAULT_FILTERS_0: PreserveHostHeader
+      # Instance injoignable : abandon après 1 s, puis nouvel essai (GET uniquement) sur l'autre instance
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_CONNECT_TIMEOUT: 1000
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_DEFAULT_FILTERS_1: Retry=2
+      LOGGING_FILE_NAME: /app/logs/api-gateway.log
+    ports: ["8085:8085"]
+    volumes: ["gateway-logs:/app/logs"]
+    depends_on:
+      eureka-server-1: { condition: service_healthy }
+      eureka-server-2: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      pharmacy-service-1: { condition: service_healthy }
+      pharmacy-service-2: { condition: service_healthy }
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8085/actuator/health"]
+
+  # ---------- Front-end Angular (nginx) : n'appelle que la Gateway ----------
+  frontend:
+    build: ./Frontend/pharmap-web
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-web:${IMAGE_TAG:-1.3.0}
+    container_name: pharmap-web
+    restart: unless-stopped
+    ports: ["4200:80"]
+    environment:
+      KEYCLOAK_URL: ${PUBLIC_KEYCLOAK_URL:-http://localhost:8180}
+    volumes: ["frontend-logs:/var/log/pharmap"]
+    depends_on:
+      api-gateway: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_interval: 2s
+      start_period: 10s
+
+# Réseau : tous les conteneurs partagent pharmap_default, créé par Compose, et se joignent par leur nom de service.
 
 volumes:
   mysql-pharmacy-data:
@@ -106,8 +465,9 @@ volumes:
   mongodb-data:
   rabbitmq-data:
   keycloak-data:
-
-# ---------- Séance 9 : dockerisation des applications ----------
-# Ajouter ici eureka-server, config-server, api-gateway et les 6 microservices
-# (un Dockerfile par projet, EUREKA_URL / DB_URL / RABBITMQ_HOST en variables
-# d'environnement) pour tout démarrer avec une seule commande.
+  eureka-logs:
+  config-logs:
+  pharmacy-logs:
+  notification-logs:
+  gateway-logs:
+  frontend-logs:
