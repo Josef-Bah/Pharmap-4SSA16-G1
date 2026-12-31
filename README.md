@@ -32,7 +32,7 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 | Eureka (pair 2) | Spring Cloud Netflix Eureka | 8764 |
 | Config Server | Spring Cloud Config | 8888 |
 | Keycloak | Keycloak 26 | 8180 |
-| RabbitMQ | RabbitMQ 3.13 | 5672 / 15672 |
+| RabbitMQ | RabbitMQ 3.13 | 5672 / 15673 |
 | pharmacy-service | Spring Boot · MySQL | 8081 |
 | drug-catalog-service | Spring Boot · MySQL | 8082 |
 | stock-service | Spring Boot · MySQL | 8083 |
@@ -53,7 +53,8 @@ Documentation/
   Presentation/     support de présentation
   Diagrams/         architecture, cas d'utilisation, données, séquences (Mermaid + SVG)
   0X-*.md           dossier de conception
-equipe/             correctifs des services de l'équipe et vérification de bout en bout
+equipe/             origine de chaque service et vérification de bout en bout
+monitoring/         Prometheus et Grafana (stock-service)
 docker-compose.yml  toute l'application
 ```
 

@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [pharmacy-service, notification-service, api-gateway, eureka-server, config-server]
+        service: [stock-service, pharmacy-service, notification-service, api-gateway, eureka-server, config-server]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

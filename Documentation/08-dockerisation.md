@@ -1,7 +1,7 @@
 # 8. Dockerisation
 
 Un seul fichier, `docker-compose.yml`, lance toute l'application : 20 conteneurs. Les services des coéquipiers sont construits
-depuis leur branche GitHub, à un commit précis ([equipe/README.md](../equipe/README.md)).
+depuis les dossiers de `Backend/` ([equipe/README.md](../equipe/README.md)).
 
 ## Démarrer
 
@@ -13,7 +13,7 @@ docker compose up -d --build frontend   # seulement pharmacy-service et ce dont 
 ```
 
 La première construction est longue ; ensuite `docker compose up -d` suffit. Arrêter les applications lancées depuis l'IDE
-avant : elles occupent les ports 8085, 8763 et 8888. Pour vérifier l'ensemble : `node equipe/verifier.mjs`.
+avant : elles occupent les ports 8085, 8763 et 8888. Pour vérifier l'ensemble : `docker compose --profile verification run --rm verification`.
 
 | Adresse | Rôle |
 |---|---|
@@ -22,7 +22,7 @@ avant : elles occupent les ports 8085, 8763 et 8888. Pour vérifier l'ensemble :
 | http://localhost:8085/swagger-ui.html | Swagger des six microservices, par la Gateway |
 | http://localhost:8763 et http://localhost:8764 | Les deux nœuds Eureka |
 | http://localhost:8180 | Keycloak (admin / admin), voir [9. Sécurité](09-securite-keycloak.md) |
-| http://localhost:15672 | Console RabbitMQ (guest / guest), port réglable : voir ci-dessous |
+| http://localhost:15673 | Console RabbitMQ (guest / guest), port réglable : voir ci-dessous |
 
 Si un RabbitMQ est déjà installé sur Windows, c'est lui qui répond sur `localhost:15672`. Mettre alors `RABBITMQ_CONSOLE_PORT=15673`
 dans `.env`, relancer la commande et ouvrir http://localhost:15673. Les conteneurs, eux, utilisent toujours le RabbitMQ du compose.
@@ -47,7 +47,8 @@ Ordre obtenu :
 ```
 mysql-pharmacy, rabbitmq, keycloak, eureka-server-1
   -> eureka-server-2 -> config-server
-    -> pharmacy-service-1 (crée le schéma et les données) -> pharmacy-service-2
+    -> pharmacy-service-1 (crée le schéma et les données)
+    -> stock-service-1 (crée les tables) -> stock-service-2
       -> api-gateway -> frontend
 les autres microservices, chacun après sa base, RabbitMQ, Keycloak et le Config Server
 ```
@@ -164,3 +165,16 @@ docker compose pull frontend --include-deps && docker compose up -d --no-build f
 
 Copier le Dockerfile de `pharmacy-service` en changeant `EXPOSE`, reprendre le bloc `x-pharmacy` du compose avec sa base,
 puis ajouter le service au `depends_on` de `api-gateway`.
+
+## Deux instances de stock-service
+
+`stock-service-1` et `stock-service-2` partagent la base `mysql-stock` et sont inscrites sous le même nom dans Eureka. La Gateway répartit les appels entre elles ; l'en-tête `X-Stock-Instance` indique celle qui a répondu.
+
+| Essai | Résultat attendu |
+|---|---|
+| Front, « Répartition de charge », service `stock-service` | les deux instances répondent |
+| `docker stop pharmap-stock-service-2`, puis le même essai | seule `stock-service:8083` répond |
+| `docker start pharmap-stock-service-2` | la seconde instance revient en quelques secondes |
+
+Pour limiter la mémoire, la seconde instance de `pharmacy-service` est facultative : `docker compose --profile pharmacy-ha up -d`.
+Monitoring : [monitoring/README.md](../monitoring/README.md).
