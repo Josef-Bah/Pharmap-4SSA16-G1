@@ -72,9 +72,11 @@ Conventions : JSON, verbes HTTP standards, codes de statut explicites (`201` + e
 
 | Méthode | URI | Statuts | Description | Accès |
 |---|---|---|---|---|
-| POST | `/api/alerts` | 201, 400 | S'abonner à une alerte de retour en stock | PATIENT |
+| POST | `/api/alerts` | 201, 400, 409 | S'abonner à une alerte de retour en stock | PATIENT |
 | GET | `/api/alerts/me` | 200 | Mes alertes | PATIENT |
 | DELETE | `/api/alerts/{id}` | 204, 404 | Supprimer une alerte | PATIENT |
 | GET | `/api/notifications/me?unread=true` | 200 | Mes notifications | PATIENT, PHARMACIST |
 | PATCH | `/api/notifications/{id}/read` | 200, 404 | Marquer comme lue | PATIENT, PHARMACIST |
+| DELETE | `/api/notifications/{id}` | 204, 404 | Supprimer une notification | PATIENT, PHARMACIST |
+| GET | `/api/notifications/events` | 200 | Journal des événements reçus | ADMIN |
 

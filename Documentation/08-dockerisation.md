@@ -1,23 +1,25 @@
-# 8. Dockerisation : `pharmacy-service`
+# 8. Dockerisation
 
-Périmètre actuel : `pharmacy-service` (MS1), l'infrastructure dont il a besoin et les écrans Pharmacies du front.
-`docker-compose.equipe.yml` y ajoute `stock-service` et `drug-catalog-service`, construits depuis les branches de l'équipe, pour montrer
-la communication synchrone. `prescription-service`, `reservation-service` et `notification-service` ne sont pas encore dockerisés.
+Un seul fichier, `docker-compose.yml`, lance toute l'application : 20 conteneurs. Les services des coéquipiers sont construits
+depuis leur branche GitHub, à un commit précis ([equipe/README.md](../equipe/README.md)).
 
 ## Démarrer
 
-Prérequis : Docker Desktop lancé. Ni JDK ni Maven ni Node : tout est compilé dans les images.
+Prérequis : Docker Desktop lancé, environ 6 Go de mémoire pour Docker. Ni JDK ni Maven ni Node : tout est compilé dans les images.
 
 ```powershell
-docker compose up -d --build frontend
+docker compose up -d --build            # toute l'application
+docker compose up -d --build frontend   # seulement pharmacy-service et ce dont il dépend
 ```
 
-Demander `frontend` suffit : Compose démarre toutes ses dépendances, dans l'ordre, et rien d'autre.
+La première construction est longue ; ensuite `docker compose up -d` suffit. Arrêter les applications lancées depuis l'IDE
+avant : elles occupent les ports 8085, 8763 et 8888. Pour vérifier l'ensemble : `node equipe/verifier.mjs`.
 
 | Adresse | Rôle |
 |---|---|
 | http://localhost:4200 | Front Angular |
 | http://localhost:8085/api/pharmacies | API, par la Gateway |
+| http://localhost:8085/swagger-ui.html | Swagger des six microservices, par la Gateway |
 | http://localhost:8763 et http://localhost:8764 | Les deux nœuds Eureka |
 | http://localhost:8180 | Keycloak (admin / admin), voir [9. Sécurité](09-securite-keycloak.md) |
 | http://localhost:15672 | Console RabbitMQ (guest / guest), port réglable : voir ci-dessous |
@@ -29,15 +31,15 @@ dans `.env`, relancer la commande et ouvrir http://localhost:15673. Les conteneu
 
 | Exigence de l'atelier | Réalisation |
 |---|---|
-| Un Dockerfile par service | `Backend/{pharmacy-service,eureka-server,config-server,api-gateway}` et `Frontend/pharmap-web` : compilation puis image d'exécution légère |
-| Une base par microservice | `mysql-pharmacy`, utilisée par `pharmacy-service` seul |
+| Un Dockerfile par service | `Backend/{pharmacy-service,notification-service,eureka-server,config-server,api-gateway}` et `Frontend/pharmap-web` : compilation puis image d'exécution légère |
+| Une base par microservice | Cinq MySQL et un MongoDB, chacun utilisé par un seul service |
 | Réseau commun | `pharmap_default`, créé par Compose ; les conteneurs se joignent par nom de service |
 | Un volume par image | `mysql-pharmacy-data`, `rabbitmq-data` pour les données ; `pharmacy-logs`, `eureka-logs`, `config-logs`, `gateway-logs`, `frontend-logs` pour les journaux |
 | Ordre de lancement | `depends_on` avec `condition: service_healthy` : chaque étape attend que la précédente réponde vraiment |
 | Sécurité | `keycloak`, dont dépendent `pharmacy-service` et la Gateway |
-| Accès par la Gateway | `pharmacy-service` ne publie aucun port ; nginx transmet `/api` à la Gateway |
-| Communication synchrone | `stock-service` appelle `pharmacy-service` et `drug-catalog-service` par OpenFeign (`docker-compose.equipe.yml`) |
-| Communication asynchrone | Ajouter ou retirer une garde publie `pharmacy.duty.changed` sur l'exchange `pharmap.events` ; `DutyAuditListener` le consomme |
+| Accès par la Gateway | Aucun microservice métier ne publie de port ; nginx transmet `/api` à la Gateway |
+| Communication synchrone | `stock-service` appelle `pharmacy-service` et `drug-catalog-service` par OpenFeign ; `reservation-service` en appelle quatre, `notification-service` deux |
+| Communication asynchrone | Ajouter ou retirer une garde publie `pharmacy.duty.changed` sur l'exchange `pharmap.events` ; `DutyAuditListener` et `notification-service` le consomment |
 | Plusieurs instances | 2 Eureka répliqués, 2 `pharmacy-service` |
 
 Ordre obtenu :
@@ -47,6 +49,7 @@ mysql-pharmacy, rabbitmq, keycloak, eureka-server-1
   -> eureka-server-2 -> config-server
     -> pharmacy-service-1 (crée le schéma et les données) -> pharmacy-service-2
       -> api-gateway -> frontend
+les autres microservices, chacun après sa base, RabbitMQ, Keycloak et le Config Server
 ```
 
 MS1 est un service source : il est appelé par stock, prescription et reservation mais n'appelle personne
@@ -54,12 +57,7 @@ MS1 est un service source : il est appelé par stock, prescription et reservatio
 
 ## Communication synchrone avec les services de l'équipe
 
-```powershell
-docker compose -f docker-compose.yml -f docker-compose.equipe.yml up -d --build frontend stock-service
-```
-
-Le code de l'équipe est lu sur GitHub à un commit fixé dans le fichier ; rien n'est copié ni modifié ici. Pour prendre une
-version plus récente, changer l'identifiant du commit.
+Toute l'application doit être lancée.
 
 Avec `Get-Token` ([9. Sécurité](09-securite-keycloak.md)), créer un médicament, une seule fois (409 s'il existe déjà) :
 
@@ -132,7 +130,7 @@ docker login
 3. Reconstruire les images sous ce nom, puis les publier (chaque dépôt est créé au premier envoi) :
 
 ```powershell
-docker compose build eureka-server-1 config-server pharmacy-service-1 api-gateway frontend
+docker compose build eureka-server-1 config-server pharmacy-service-1 notification-service api-gateway frontend
 ```
 
 ```powershell
@@ -144,8 +142,8 @@ docker compose push eureka-server-1 config-server pharmacy-service-1 api-gateway
 Dans *Playgrounds > Ubuntu*, tester d'abord une image seule, comme dans l'énoncé :
 
 ```bash
-docker pull manel799/pharmap-eureka-server:1.2.2
-docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.2.2
+docker pull manel799/pharmap-eureka-server:1.3.0
+docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.3.0
 ```
 
 Puis l'application complète, qui demande environ 4 Go de mémoire :

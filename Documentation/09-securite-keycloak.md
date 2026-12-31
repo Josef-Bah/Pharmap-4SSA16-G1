@@ -111,11 +111,11 @@ dans le jeton du message, une fois celui-ci validé. Pour voir le message lui-m�
 
 ## Consommer un événement avec son jeton
 
-`DutyAuditListener`, dans `pharmacy-service`, montre le principe ; un autre service (`notification-service`) fera de même. Il valide le jeton reçu comme n'importe quel autre, avec le `JwtDecoder` que Spring
+`DutyAuditListener`, dans `pharmacy-service`, montre le principe ; `notification-service` fait de même dans `EventListener`. Il valide le jeton reçu comme n'importe quel autre, avec le `JwtDecoder` que Spring
 crée à partir de la même configuration :
 
 ```java
-@RabbitListener(queues = "notification.duty")
+@RabbitListener(queues = "une.file")
 void onDutyChanged(DutyChanged event, Message message) {
     // Pas de @Header String : au-delà de 1024 octets, RabbitMQ livre un LongString que Spring ne convertit pas
     String authorization = message.getMessageProperties().getHeaders().get("Authorization").toString();

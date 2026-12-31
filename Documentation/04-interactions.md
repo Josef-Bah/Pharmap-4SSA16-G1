@@ -19,6 +19,8 @@
 | `reservation-service` | `prescription-service` | Vérifier qu'une ordonnance validée couvre le médicament | Réservation refusée (503) pour les médicaments sous ordonnance ; libre sinon. |
 | `reservation-service` | `stock-service` | Bloquer la quantité (hold) | Circuit breaker : 503 « Service indisponible, réessayez ». Aucune réservation créée sans stock confirmé. |
 | `reservation-service` | `pharmacy-service` | Vérifier la pharmacie | Réservation refusée (503). |
+| `notification-service` | `drug-catalog-service` | Vérifier le médicament d'une alerte et afficher son nom | L'alerte est quand même créée, sans le nom. |
+| `notification-service` | `pharmacy-service` | Nom et ville de la pharmacie dans le message | La notification part avec « la pharmacie n°… » ; ville inconnue, tous les abonnés au médicament sont prévenus. |
 
 Chaque appel est protégé par un **circuit breaker Resilience4j** avec un **fallback** (timeout court, quelques essais, puis réponse d'erreur propre 503).
 
@@ -43,7 +45,8 @@ Exchange `pharmap.events` de type **topic** ; chaque consommateur a sa propre fi
 | `reservation-service` | publie | `reservation.expired` | Réservation expirée (non retirée à temps) |
 | `notification-service` | consomme | `stock.replenished / stock.out` | Retour en stock → alerter les abonnés |
 | `notification-service` | consomme | `reservation.*` | Informer patient et pharmacien de l'état d'une réservation |
-| `notification-service` | consomme | `prescription.validated / rejected` | Informer le patient du résultat |
+| `notification-service` | consomme | `prescription.*` | Prévenir la pharmacie du dépôt, puis le patient du résultat |
+| `notification-service` | consomme | `drug.#` | Journalisé |
 | `notification-service` | consomme | `pharmacy.duty.changed` | Informer les abonnés d'un changement de garde |
 
 Diagramme : [`Diagrams/communication-asynchrone.md`](Diagrams/communication-asynchrone.md)
@@ -77,8 +80,8 @@ Diagramme : [`Diagrams/communication-asynchrone.md`](Diagrams/communication-asyn
 
 ### `notification-service`
 - **Appelé par** : — (point d'entrée via la Gateway uniquement)
-- **Appelle** : aucun service
-- **En cas de panne** : N'appelle personne en synchrone : il ne bloque jamais les autres. S'il est en panne, les messages restent dans la file RabbitMQ et sont traités à son redémarrage ; aucun événement n'est perdu.
+- **Appelle** : `drug-catalog-service`, `pharmacy-service`
+- **En cas de panne** : Si le catalogue ou `pharmacy-service` est indisponible, il continue avec une réponse de remplacement. S'il est lui-même en panne, les messages restent dans la file RabbitMQ et sont traités à son redémarrage. Un message impossible à traiter part, après plusieurs essais, dans `notification.events.dlq`.
 
 
 ## Scénario de bout en bout

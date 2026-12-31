@@ -27,7 +27,7 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 
 | Composant | Technologie | Port |
 |---|---|---|
-| API Gateway | Spring Cloud Gateway | 8080 |
+| API Gateway | Spring Cloud Gateway | 8085 |
 | Eureka (pair 1) | Spring Cloud Netflix Eureka | 8763 |
 | Eureka (pair 2) | Spring Cloud Netflix Eureka | 8764 |
 | Config Server | Spring Cloud Config | 8888 |
@@ -37,7 +37,7 @@ Acteurs : **Patient**, **Pharmacien**, **Administrateur**. Détails : [Documenta
 | drug-catalog-service | Spring Boot · MySQL | 8082 |
 | stock-service | Spring Boot · MySQL | 8083 |
 | prescription-service | Spring Boot · MySQL | 8084 |
-| reservation-service | Spring Boot · MySQL | 8085 |
+| reservation-service | Spring Boot · MySQL | 8089 |
 | notification-service | Spring Boot · MongoDB | 8086 |
 
 - Communication **synchrone** : OpenFeign + Resilience4j (circuit breaker, fallback).
@@ -53,7 +53,8 @@ Documentation/
   Presentation/     support de présentation
   Diagrams/         architecture, cas d'utilisation, données, séquences (Mermaid + SVG)
   0X-*.md           dossier de conception
-docker-compose.yml  bases de données, RabbitMQ, Keycloak
+equipe/             correctifs des services de l'équipe et vérification de bout en bout
+docker-compose.yml  toute l'application
 ```
 
 ## 5. Documentation de conception
@@ -68,7 +69,7 @@ docker-compose.yml  bases de données, RabbitMQ, Keycloak
 | [5. API REST](Documentation/05-api-rest.md) | endpoints |
 | [6. Architecture technique](Documentation/06-architecture.md) | stack, sécurité, ports |
 | [7. Organisation, planning, risques](Documentation/07-organisation-planning-risques.md) | |
-| [8. Dockerisation](Documentation/08-dockerisation.md) | `pharmacy-service`, Docker Hub, load balancing |
+| [8. Dockerisation](Documentation/08-dockerisation.md) | toute l'application, Docker Hub, load balancing |
 | [9. Sécurité Keycloak](Documentation/09-securite-keycloak.md) | realm, rôles, jetons, droits |
 
 ## 6. Lancer le projet en local
@@ -78,13 +79,11 @@ docker-compose.yml  bases de données, RabbitMQ, Keycloak
 ```bash
 # 1. Infrastructure : choisir ce dont on a besoin...
 docker compose up -d mysql-pharmacy rabbitmq keycloak     # exemple pour pharmacy-service
-# ... ou tout démarrer
-docker compose up -d
 
 # 2. Infrastructure Spring Cloud (dans cet ordre, depuis l'IDE ou en ligne de commande)
 cd Backend/eureka-server && ./mvnw spring-boot:run     # http://localhost:8763 (second nœud : port 8764)
 cd Backend/config-server && ./mvnw spring-boot:run     # http://localhost:8888
-cd Backend/api-gateway   && ./mvnw spring-boot:run     # http://localhost:8080
+cd Backend/api-gateway   && ./mvnw spring-boot:run     # http://localhost:8085
 
 # 3. Un microservice (exemple)
 cd Backend/pharmacy-service && ./mvnw spring-boot:run # Swagger : http://localhost:8081/swagger-ui.html
@@ -138,7 +137,7 @@ Endpoints Actuator :
 
 ### Avec Docker
 
-`docker compose up -d --build frontend` lance `pharmacy-service` (deux instances), sa base, RabbitMQ, Keycloak, les deux Eureka, le Config Server, la Gateway et le front (http://localhost:4200). Voir [Documentation/08-dockerisation.md](Documentation/08-dockerisation.md). Les autres microservices restent à dockeriser.
+`docker compose up -d --build` lance toute l'application ; le site est sur http://localhost:4200. Avec `frontend` à la fin, seuls `pharmacy-service` et ce dont il dépend démarrent. Voir [Documentation/08-dockerisation.md](Documentation/08-dockerisation.md).
 
 ## 7. Organisation
 
