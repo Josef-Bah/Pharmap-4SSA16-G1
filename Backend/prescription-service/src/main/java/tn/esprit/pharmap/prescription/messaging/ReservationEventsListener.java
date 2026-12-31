@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import tn.esprit.pharmap.prescription.service.PrescriptionService;
 import tools.jackson.databind.json.JsonMapper;
@@ -28,16 +29,21 @@ public class ReservationEventsListener {
 
     private final PrescriptionService service;
     private final JsonMapper json;
+    private final MessageCaller caller;
 
-    public ReservationEventsListener(PrescriptionService service, JsonMapper json) {
+    public ReservationEventsListener(PrescriptionService service, JsonMapper json, MessageCaller caller) {
         this.service = service;
         this.json = json;
+        this.caller = caller;
     }
 
     @RabbitListener(queues = RabbitConfig.RESERVATION_QUEUE)
     public void onReservationEvent(Message message) {
         String routingKey = message.getMessageProperties().getReceivedRoutingKey();
-        handle(routingKey, new String(message.getBody(), StandardCharsets.UTF_8));
+        // un jeton dépasse 1024 octets : le client RabbitMQ le livre alors en LongString, pas en String
+        Object authorization = message.getMessageProperties().getHeader(HttpHeaders.AUTHORIZATION);
+        caller.runAs(routingKey, authorization == null ? null : authorization.toString(),
+                () -> handle(routingKey, new String(message.getBody(), StandardCharsets.UTF_8)));
     }
 
     /** Traitement séparé de l'API AMQP pour être testable sans broker. */

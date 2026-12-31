@@ -7,8 +7,11 @@ import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JConfigB
 import org.springframework.cloud.client.circuitbreaker.Customizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
 
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Paramètres des circuit breakers protégeant les appels vers drug-catalog, pharmacy et stock :
@@ -17,6 +20,21 @@ import java.time.Duration;
  */
 @Configuration
 public class ResilienceConfig {
+
+    @Bean
+    Customizer<Resilience4JCircuitBreakerFactory> securityContextExecutor(ExecutorService remoteCallsExecutor) {
+        return factory -> factory.configureExecutorService(remoteCallsExecutor);
+    }
+
+    /**
+     * Le circuit breaker exécute l'appel Feign dans un autre thread (pour pouvoir le couper après 3 s), or Spring
+     * Security range l'utilisateur dans le thread de la requête. Cet exécuteur recopie l'utilisateur dans le
+     * nouveau thread : sans lui, l'intercepteur Feign ne trouverait aucun jeton.
+     */
+    @Bean(destroyMethod = "shutdown")
+    ExecutorService remoteCallsExecutor() {
+        return new DelegatingSecurityContextExecutorService(Executors.newCachedThreadPool());
+    }
 
     @Bean
     Customizer<Resilience4JCircuitBreakerFactory> defaultCircuitBreakers() {

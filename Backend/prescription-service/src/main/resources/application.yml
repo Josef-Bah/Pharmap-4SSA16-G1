@@ -23,6 +23,14 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # valeur exigée dans le claim iss du jeton : l'adresse publique de Keycloak
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          # adresse où télécharger les clés publiques (dans Docker : http://keycloak:8080/...)
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
 
 eureka:
   client:
@@ -37,7 +45,7 @@ eureka:
   instance:
     prefer-ip-address: false
     hostname: ${EUREKA_INSTANCE_HOST:localhost}
-    instance-id: ${spring.application.name}:${server.port}
+    instance-id: ${INSTANCE_ID:${spring.application.name}}:${server.port}
     health-check-url-path: /actuator/health
     status-page-url-path: /actuator/info
 
@@ -50,6 +58,8 @@ management:
     health:
       show-components: always
       show-details: always
+      probes:
+        enabled: true
   info:
     env:
       enabled: true
