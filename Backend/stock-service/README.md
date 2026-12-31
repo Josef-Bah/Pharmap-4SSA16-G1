@@ -263,8 +263,8 @@ Depuis la racine du dépôt, ouvrir **deux terminaux PowerShell**. Le serveur hi
 # Terminal 1 : nœud Eureka sur 8761
 Set-Location Backend\eureka-server
 $env:SERVER_PORT = '8761'
-$env:EUREKA_REGISTER_WITH_EUREKA = 'true'
-$env:EUREKA_FETCH_REGISTRY = 'true'
+$env:EUREKA_REGISTER_WITH_EUREKA = 'false'
+$env:EUREKA_FETCH_REGISTRY = 'false'
 $env:EUREKA_SELF_URL = 'http://localhost:8761/eureka/'
 $env:EUREKA_PEER_URL = 'http://localhost:8762/eureka'
 .\mvnw.cmd spring-boot:run
@@ -274,8 +274,8 @@ $env:EUREKA_PEER_URL = 'http://localhost:8762/eureka'
 # Terminal 2 : nœud Eureka sur 8762
 Set-Location Backend\eureka-server
 $env:SERVER_PORT = '8762'
-$env:EUREKA_REGISTER_WITH_EUREKA = 'true'
-$env:EUREKA_FETCH_REGISTRY = 'true'
+$env:EUREKA_REGISTER_WITH_EUREKA = 'false'
+$env:EUREKA_FETCH_REGISTRY = 'false'
 $env:EUREKA_SELF_URL = 'http://localhost:8762/eureka/'
 $env:EUREKA_PEER_URL = 'http://localhost:8761/eureka'
 .\mvnw.cmd spring-boot:run
@@ -326,7 +326,7 @@ Après avoir appelé l'API ou les endpoints de santé/info, `http.server.request
 ### Dépannage
 
 - **Serveur Eureka indisponible / pas d'inscription :** vérifier qu'Eureka répond sur 8761/8762, les logs de connexion Eureka et `EUREKA_URL`. Pour un seul serveur local, définir `EUREKA_URL` vers sa seule adresse ou démarrer les deux nœuds.
-- **Un seul serveur Eureka voit les services :** vérifier `EUREKA_REGISTER_WITH_EUREKA`, `EUREKA_FETCH_REGISTRY`, `EUREKA_PEER_URL` et `EUREKA_SELF_URL` pour chacun des nœuds. L’URL propre doit utiliser son port (`8761` ou `8762`), puis attendre la réplication.
+- **Un seul serveur Eureka voit les services :** vérifier `EUREKA_PEER_URL` et `EUREKA_SELF_URL` pour chacun des nœuds. L’URL propre doit utiliser son port (`8761` ou `8762`), puis attendre la réplication.
 - **Santé 503 juste après le démarrage :** attendre le prochain rafraîchissement du registre Eureka (jusqu’à 30 secondes), puis vérifier que `STOCK-SERVICE` apparaît `UP` sur les deux nœuds. La sonde de santé inclut Eureka et MySQL.
 - **Mauvais port / conflit :** arrêter le processus occupant le port ou lancer l'instance avec `SERVER_PORT` libre. Ne pas utiliser 8086, réservé à `notification-service`.
 - **Endpoint Actuator introuvable :** vérifier le port et ouvrir `/actuator` pour voir la liste des liens exposés; seuls `health`, `info` et `metrics` sont disponibles.

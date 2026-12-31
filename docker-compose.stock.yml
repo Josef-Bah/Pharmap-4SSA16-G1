@@ -154,8 +154,10 @@ services:
       EUREKA_HOST: eureka-server-1
       EUREKA_SELF_URL: http://eureka-server-1:8761/eureka/
       EUREKA_PEER_URL: http://eureka-server-2:8762/eureka/
-      EUREKA_REGISTER_WITH_EUREKA: "true"
-      EUREKA_FETCH_REGISTRY: "true"
+      # Un serveur Eureka est l'annuaire : il ne s'y inscrit pas lui-meme et ne le lit pas.
+      # La replication entre les deux noeuds passe par EUREKA_PEER_URL.
+      EUREKA_REGISTER_WITH_EUREKA: "false"
+      EUREKA_FETCH_REGISTRY: "false"
       EUREKA_SERVER_USEREADONLYRESPONSECACHE: "false"
       LOGGING_FILE_NAME: /app/logs/eureka-server-1.log
     ports: ["${EUREKA1_PORT:-8761}:8761"]
