@@ -26,6 +26,11 @@ export const routes: Routes = [
     loadComponent: () => import('./drugs/drug-list').then((m) => m.DrugList),
   },
   {
+    path: 'stock',
+    canActivate: [loginGuard],
+    loadComponent: () => import('./stocks/stock-page').then((m) => m.StockPage),
+  },
+  {
     path: 'reservations',
     canActivate: [loginGuard],
     loadComponent: () => import('./reservations/reservation-list').then((m) => m.ReservationList),

@@ -2,11 +2,20 @@
 <section class="panel">
   <p>
     Envoie {{ calls }} requêtes successives à la Gateway, qui choisit à chaque fois une instance de
-    <code>pharmacy-service</code> parmi celles inscrites dans Eureka.
+    <code>{{ target.service }}</code> parmi celles inscrites dans Eureka.
   </p>
+  <div class="row">
+  <label>Service
+    <select name="target" [(ngModel)]="target" [disabled]="running()">
+      @for (t of targets; track t.service) {
+        <option [ngValue]="t">{{ t.service }}</option>
+      }
+    </select>
+  </label>
   <button class="primary" type="button" [disabled]="running()" (click)="start()">
     Lancer {{ calls }} requêtes
   </button>
+  </div>
 </section>
 
 @if (error()) {

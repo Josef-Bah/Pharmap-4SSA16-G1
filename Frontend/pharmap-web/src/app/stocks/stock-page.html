@@ -1,0 +1,100 @@
+<h2>Stock par pharmacie</h2>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+@if (done()) {
+  <p class="success" role="status">{{ done() }}</p>
+}
+
+@if (!pharmacies().length) {
+  <section class="panel"><p>Page réservée au pharmacien de la pharmacie et à l'administrateur.</p></section>
+} @else {
+  <section class="panel row">
+    <label>Pharmacie
+      <select name="pharmacy" [(ngModel)]="pharmacyId" (ngModelChange)="refresh()">
+        @for (p of pharmacies(); track p.id) {
+          <option [ngValue]="p.id">{{ p.name }}, {{ p.city }}</option>
+        }
+      </select>
+    </label>
+    <label>Niveau
+      <select name="level" [(ngModel)]="level" (ngModelChange)="refresh()">
+        <option value="">Tous</option>
+        <option value="AVAILABLE">Disponible</option>
+        <option value="LOW">Stock bas</option>
+        <option value="OUT_OF_STOCK">Rupture</option>
+      </select>
+    </label>
+    <button type="button" (click)="refresh()">Actualiser</button>
+  </section>
+
+  @if (summary(); as s) {
+    <section class="panel table-wrap">
+      <table>
+        <thead><tr><th>Références</th><th>Unités disponibles</th><th>Unités réservées</th><th>Stocks bas</th><th>Ruptures</th></tr></thead>
+        <tbody><tr><td>{{ s.references }}</td><td>{{ s.availableUnits }}</td><td>{{ s.reservedUnits }}</td><td>{{ s.lowStock }}</td><td>{{ s.outOfStock }}</td></tr></tbody>
+      </table>
+    </section>
+  }
+
+  <section class="panel table-wrap">
+    <h3>Articles</h3>
+    <table>
+      <thead><tr><th>Médicament</th><th>Quantité</th><th>Réservé</th><th>Disponible</th><th>Seuil</th><th>Niveau</th><th></th></tr></thead>
+      <tbody>
+        @for (item of items(); track item.id) {
+          <tr>
+            <td>{{ drugName(item.drugId) }}</td>
+            <td>{{ item.quantity }}</td>
+            <td>{{ item.reservedQuantity }}</td>
+            <td>{{ item.available }}</td>
+            <td>{{ item.lowStockThreshold }}</td>
+            <td>{{ labels[item.level] }}</td>
+            <td><div class="row">
+              <button type="button" (click)="edit(item)">Modifier</button>
+              <button type="button" (click)="showHistory(item)">Historique</button>
+              @if (auth.isAdmin()) {
+                <button type="button" (click)="remove(item)">Supprimer</button>
+              }
+            </div></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7">Aucun article.</td></tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  @if (history(); as h) {
+    <section class="panel table-wrap">
+      <h3>Historique : {{ drugName(h.item.drugId) }}</h3>
+      <table>
+        <thead><tr><th>Date</th><th>Mouvement</th><th>Quantité</th><th>Réservation</th><th>Note</th></tr></thead>
+        <tbody>
+          @for (m of h.movements; track m.id) {
+            <tr><td>{{ m.createdAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td><td>{{ m.type }}</td><td>{{ m.quantity }}</td><td>{{ m.reservationId }}</td><td>{{ m.note }}</td></tr>
+          } @empty {
+            <tr><td colspan="5">Aucun mouvement.</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  <form class="panel" (ngSubmit)="save()">
+    <h3>Ajouter ou modifier un article</h3>
+    <div class="row">
+      <label>Médicament
+        <select name="drug" [(ngModel)]="drugId">
+          @for (d of drugs(); track d.id) {
+            <option [ngValue]="d.id">{{ d.brandName }} {{ d.dosage }}</option>
+          }
+        </select>
+      </label>
+      <label>Quantité <input type="number" min="0" name="quantity" [(ngModel)]="quantity" /></label>
+      <label>Seuil d'alerte <input type="number" min="0" name="threshold" [(ngModel)]="threshold" /></label>
+      <button class="primary" type="submit" [disabled]="drugId === null">Enregistrer</button>
+    </div>
+  </form>
+}

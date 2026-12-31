@@ -3,6 +3,9 @@
   <nav aria-label="Navigation principale">
     <a routerLink="/pharmacies" routerLinkActive="active">Pharmacies</a>
     <a routerLink="/medicaments" routerLinkActive="active">Médicaments</a>
+    @if (auth.isAdmin() || auth.user()?.pharmacyId) {
+      <a routerLink="/stock" routerLinkActive="active">Stock</a>
+    }
     @if (auth.user()) {
       @if (!auth.isAdmin()) {
         <a routerLink="/reservations" routerLinkActive="active">Réservations</a>
