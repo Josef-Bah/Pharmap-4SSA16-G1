@@ -44,7 +44,7 @@ x-healthcheck: &spring-healthcheck
 x-pharmacy: &pharmacy-base
   <<: *spring-base
   build: ./Backend/pharmacy-service
-  image: ${DOCKERHUB_USER:-pharmap}/pharmap-pharmacy-service:${IMAGE_TAG:-1.2.0}
+  image: ${DOCKERHUB_USER:-pharmap}/pharmap-pharmacy-service:${IMAGE_TAG:-1.2.1}
   # Aucun port publié : le service n'est joignable que par la Gateway
   expose: ["8081"]
   volumes: ["pharmacy-logs:/app/logs"]
@@ -182,12 +182,15 @@ services:
   eureka-server-1:
     <<: *spring-base
     build: ./Backend/eureka-server
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.2.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.2.1}
     container_name: pharmap-eureka-server-1
     environment:
       <<: *spring-env
       SERVER_PORT: 8763
       EUREKA_HOST: eureka-server-1
+      # Au démarrage, copier le registre de l'autre nœud (désactivé par Spring quand Eureka ne s'inscrit pas)
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_SERVER_REGISTRY_SYNC_RETRIES: 5
       EUREKA_PEERS: http://eureka-server-2:8764/eureka/
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
       EUREKA_SERVER_RESPONSE_CACHE_UPDATE_INTERVAL_MS: 3000
@@ -201,12 +204,15 @@ services:
   eureka-server-2:
     <<: *spring-base
     build: ./Backend/eureka-server
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.2.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.2.1}
     container_name: pharmap-eureka-server-2
     environment:
       <<: *spring-env
       SERVER_PORT: 8764
       EUREKA_HOST: eureka-server-2
+      # Au démarrage, copier le registre de l'autre nœud (désactivé par Spring quand Eureka ne s'inscrit pas)
+      EUREKA_FETCH_REGISTRY: "true"
+      EUREKA_SERVER_REGISTRY_SYNC_RETRIES: 5
       EUREKA_PEERS: http://eureka-server-1:8763/eureka/
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
       EUREKA_SERVER_RESPONSE_CACHE_UPDATE_INTERVAL_MS: 3000
@@ -223,7 +229,7 @@ services:
   config-server:
     <<: *spring-base
     build: ./Backend/config-server
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-config-server:${IMAGE_TAG:-1.2.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-config-server:${IMAGE_TAG:-1.2.1}
     container_name: pharmap-config-server
     environment:
       <<: *spring-env
@@ -264,7 +270,7 @@ services:
   api-gateway:
     <<: *spring-base
     build: ./Backend/api-gateway
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-api-gateway:${IMAGE_TAG:-1.2.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-api-gateway:${IMAGE_TAG:-1.2.1}
     container_name: pharmap-api-gateway
     environment:
       <<: *spring-env
@@ -296,7 +302,7 @@ services:
   # ---------- Front-end Angular (nginx) : n'appelle que la Gateway ----------
   frontend:
     build: ./Frontend/pharmap-web
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-web:${IMAGE_TAG:-1.2.0}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-web:${IMAGE_TAG:-1.2.1}
     container_name: pharmap-web
     restart: unless-stopped
     ports: ["4200:80"]

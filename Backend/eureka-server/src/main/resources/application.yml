@@ -14,8 +14,10 @@ eureka:
     instance-id: ${spring.application.name}:${server.port}
     prefer-ip-address: true
   client:
-    register-with-eureka: true
-    fetch-registry: true
+    # Le serveur est l'annuaire : il ne s'y inscrit pas lui-même
+    register-with-eureka: false
+    # true dans docker-compose.yml, où deux nœuds se copient le registre au démarrage
+    fetch-registry: ${EUREKA_FETCH_REGISTRY:false}
     service-url:
       defaultZone: ${EUREKA_PEERS:http://localhost:8763/eureka/,http://localhost:8764/eureka/}
 

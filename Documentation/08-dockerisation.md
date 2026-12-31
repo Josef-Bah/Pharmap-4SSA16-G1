@@ -115,6 +115,7 @@ docker start pharmap-pharmacy-service-1
 ```
 
 **Panne d'un Eureka.** `docker stop pharmap-eureka-server-1` : l'autre nœud garde le registre et l'application répond toujours.
+Eureka ne s'inscrit pas dans son propre annuaire (`register-with-eureka: false`) : la page ne montre que ses clients.
 
 **Persistance.** `docker compose down` puis `docker compose up -d frontend` : les pharmacies sont conservées.
 `docker compose down -v` efface aussi les volumes, donc **toutes** les bases du projet.
@@ -143,8 +144,8 @@ docker compose push eureka-server-1 config-server pharmacy-service-1 api-gateway
 Dans *Playgrounds > Ubuntu*, tester d'abord une image seule, comme dans l'énoncé :
 
 ```bash
-docker pull manel799/pharmap-eureka-server:1.2.0
-docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.2.0
+docker pull manel799/pharmap-eureka-server:1.2.1
+docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.2.1
 ```
 
 Puis l'application complète, qui demande environ 4 Go de mémoire :
