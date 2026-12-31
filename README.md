@@ -90,7 +90,7 @@ Chaque microservice démarre **seul** : Eureka et le Config Server sont optionne
 
 **Port déjà utilisé ?** Chaque service lit son port dans la variable `SERVER_PORT` (ex. Oracle XE occupe souvent le 8080) : `SERVER_PORT=8088 ./mvnw spring-boot:run`. Mettre à jour le port du front en conséquence.
 
-La dockerisation complète (un seul `docker compose up` pour tout) est prévue en séance 9.
+**Tout en conteneurs** (prescription-service et ce dont il dépend) : `docker compose up -d --build frontend`, ou `scripts\1-DEMARRER.bat` sous Windows. Voir [Conteneurisation](Documentation/08-dockerisation-prescription.md) et [Sécurité Keycloak](Documentation/09-securite-prescription.md).
 
 ## 7. Organisation
 

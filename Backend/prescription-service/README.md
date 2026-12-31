@@ -37,7 +37,7 @@ Règles : une ordonnance est valable **3 mois au plus** ; elle ne peut pas être
 
 | Méthode | URI | Statuts | Description |
 |---|---|---|---|
-| POST | `/api/prescriptions` | 201, 400, 404, 409, 503 | Déposer une ordonnance (en-tête `X-Patient-Id`) |
+| POST | `/api/prescriptions` | 201, 400, 404, 409, 503 | Déposer une ordonnance (le patient est celui du jeton) |
 | GET | `/api/prescriptions/me` | 200 | Mes ordonnances |
 | GET | `/api/prescriptions/pharmacy/{pharmacyId}?status=` | 200 | Ordonnances reçues par une pharmacie |
 | GET | `/api/prescriptions/{id}` | 200, 403, 404 | Détail |
@@ -49,6 +49,8 @@ Règles : une ordonnance est valable **3 mois au plus** ; elle ne peut pas être
 | GET | `/api/prescriptions/{id}/quote` | 200, 404, 503 | Devis de l'ordonnance |
 | GET | `/api/prescriptions/{id}/generics` | 200, 404, 503 | Génériques moins chers |
 | GET | `/api/prescriptions/{id}/availability` | 200, 404, 503 | Où se procurer l'ordonnance |
+
+Tous ces appels demandent un **jeton Keycloak** (`Authorization: Bearer ...`) : **401** sans jeton, **403** si le rôle ou l'ordonnance ne convient pas. Droits détaillés : [Sécurité](../../Documentation/09-securite-prescription.md).
 
 Erreurs au format unique `{ timestamp, status, error, message, path, details }`.
 
@@ -100,11 +102,24 @@ Démo réalisée avec les services réels de l'équipe enregistrés dans Eureka 
 
 Pour A3, les événements `reservation.*` ont été publiés depuis l'interface RabbitMQ avec exactement le format de `ReservationEventPublisher`. Avec la branche actuelle de reservation-service, la création échoue côté stock : l'appel `POST /api/stocks/hold` est envoyé avec `reservationId = null`, alors que stock-service l'exige.
 
+## Homework S8 et S9 : conteneurisation et sécurité
+
+- [Conteneurisation](../../Documentation/08-dockerisation-prescription.md) : `docker compose up -d --build frontend` lance les 16 conteneurs.
+- [Sécurité Keycloak](../../Documentation/09-securite-prescription.md) : rôles, propagation du jeton (OpenFeign et RabbitMQ), claim `iss`.
+- Vérification de bout en bout : `scripts\3-TESTER.bat` (26 vérifications).
+
+| Capture | Ce qu'elle montre |
+|---|---|
+| `AWD_30`, `AWD_31` | realm `pharmap` et ses rôles ; page de connexion Keycloak |
+| `AWD_32`, `AWD_33` | front : patient connecté ; pharmacien limité à sa pharmacie |
+| `AWD_34` | message `prescription.validated` avec l'en-tête `Authorization` |
+| `AWD_35` | Eureka : tous les conteneurs enregistrés, 2 instances de prescription-service |
+
 ## Lancer le service
 
 ```bash
 # 1. Démarrer la base et le broker (depuis la racine du dépôt)
-docker compose up -d mysql-prescription rabbitmq
+docker compose up -d mysql-prescription rabbitmq keycloak
 # 2. Démarrer le service (ou depuis l'IDE)
 cd Backend/prescription-service
 ./mvnw spring-boot:run
@@ -112,4 +127,4 @@ cd Backend/prescription-service
 
 Variables utiles : `MESSAGING_ENABLED=false` (événements seulement journalisés, sans RabbitMQ), `VALIDATE_REFERENCES=false` (dépôt sans appel aux autres services), `EUREKA_URL`, `DB_URL`, `DB_DIALECT`.
 
-Tests : `./mvnw test` (29 tests, aucune infrastructure : H2, clients Feign et broker simulés).
+Tests : `./mvnw test` (43 tests, aucune infrastructure : H2, clients Feign, broker et jetons simulés).
