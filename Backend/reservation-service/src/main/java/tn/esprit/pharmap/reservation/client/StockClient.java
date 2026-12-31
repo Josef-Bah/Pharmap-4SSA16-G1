@@ -12,6 +12,11 @@ public interface StockClient {
 	@PostMapping("/api/stocks/release")
 	Object release(@RequestBody ReleaseRequest request);
 
+	@PostMapping("/api/stocks/confirm")
+	Object confirm(@RequestBody ConfirmRequest request);
+
+	record ConfirmRequest(Long reservationId) {}
+
 	record HoldRequest(Long pharmacyId, Long drugId, Integer quantity, Long reservationId) {}
 	record ReleaseRequest(Long pharmacyId, Long drugId, Integer quantity, Long reservationId) {}
 }

@@ -88,6 +88,7 @@ resilience4j:
         failure-rate-threshold: 50
         wait-duration-in-open-state: 10s
       pharmacy:
+        record-failure-predicate: tn.esprit.pharmap.reservation.config.OutageOnly
         sliding-window-size: 10
         failure-rate-threshold: 50
         wait-duration-in-open-state: 10s

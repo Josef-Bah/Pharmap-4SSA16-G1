@@ -1,30 +1,30 @@
-# Services de l'équipe dans le compose
+# Intégration de l'équipe
 
-`docker-compose.yml` construit les quatre services des coéquipiers depuis leur branche GitHub, à un commit précis.
-Leurs branches ne sont ni copiées ni modifiées. Deux d'entre eux reçoivent un correctif, appliqué seulement pendant la
-construction de l'image. **Chaque correctif est à reprendre par son responsable**, puis à supprimer d'ici.
+Cette branche réunit les six microservices : chaque dossier de `Backend/` vient de la branche de son responsable, et
+l'historique Git de chacun est conservé.
 
-| Correctif | Responsable | Ce qu'il corrige |
+| Dossier | Responsable | Branche d'origine |
 |---|---|---|
-| `drug-catalog-service.patch` | Youssef | `GET /api/drugs` demandait un jeton, alors que la conception le dit public. `stock-service`, qui consulte le catalogue sans jeton, répondait 503. |
-| `reservation-service.patch` | Mehdi | 1. Le jeton de l'appelant n'était transmis ni aux autres services (401) ni aux messages RabbitMQ. 2. Le stock était bloqué sans numéro de réservation, ce que `stock-service` refuse. 3. Le retrait ne sortait pas les boîtes du stock. 4. Le disjoncteur comptait les refus normaux (404, 409) comme des pannes et finissait par répondre 500 à tout le monde. |
+| `pharmacy-service`, Eureka, Config Server, Gateway, front, `notification-service` | Manel | `pharmacy-service-manel-ouni` |
+| `drug-catalog-service` | Youssef | `drug-catalog-service-youssef-bahdoudi` |
+| `stock-service`, page Stock, monitoring | Mohamed Rayen | `feature/stock-service-mohamed-rayen-souayah` |
+| `prescription-service` | Mohamed Dhia | `prescription-service-mohamed-dhia-rached` |
+| `reservation-service` | Mehdi | `reservation-service-Mehdi-Ben-Moussa` |
 
-Pour l'appliquer, son responsable copie le fichier à la racine du dépôt, sur sa branche, puis lance depuis cette racine :
+Deux services ont reçu les correctifs écrits par Manel (branche `pharmacy-service-manel-ouni`, dossier `equipe/`) :
 
-```bash
-git apply --directory=Backend/reservation-service reservation-service.patch
-```
+- **drug-catalog-service** : la lecture du catalogue est publique, comme prévu dans la conception. `stock-service` consulte le catalogue pour des visiteurs sans jeton.
+- **reservation-service** : le jeton est transmis aux appels OpenFeign et aux messages RabbitMQ, le blocage de stock porte le numéro de réservation, le retrait sort les boîtes du stock, et le disjoncteur ne compte plus les refus normaux (404, 409) comme des pannes.
 
-Limite connue, non corrigée : la tâche qui expire les réservations après deux heures appelle `stock-service` sans jeton.
+Limite connue : la tâche qui expire les réservations après deux heures appelle `stock-service` sans jeton.
 `stock-service` libère de son côté les blocages expirés.
 
 ## Vérifier toute l'application
 
 ```bash
-docker compose up -d
-node equipe/verifier.mjs
+docker compose up -d --build
+docker compose --profile verification run --rm verification
 ```
 
-Le script passe par la Gateway : inscription dans Eureka, Swagger, 401 et 403, puis les scénarios alerte, réservation,
-ordonnance et garde. Il se termine par `Tout est conforme.` ou par la liste des échecs. Il efface ses alertes et ses
-notifications, mais laisse deux médicaments, leur stock et l'historique des réservations.
+Le script `verifier.mjs` passe par la Gateway : inscription dans Eureka, Swagger, 401 et 403, puis les scénarios alerte,
+réservation, ordonnance et garde. Il se termine par `Tout est conforme.` ou par la liste des échecs.

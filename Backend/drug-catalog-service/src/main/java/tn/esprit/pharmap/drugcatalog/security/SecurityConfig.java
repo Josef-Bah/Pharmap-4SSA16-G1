@@ -36,6 +36,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health/**", "/actuator/info",
                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // Lecture publique (Documentation/05-api-rest.md) : stock-service consulte le catalogue sans jeton
+                        .requestMatchers(HttpMethod.GET, "/api/drugs/**", "/api/categories/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/drugs/**", "/api/categories/**")
                                 .hasAnyRole("PHARMACIST", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/drugs/**", "/api/categories/**")

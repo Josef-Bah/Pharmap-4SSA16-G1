@@ -1,5 +1,6 @@
 package tn.esprit.pharmap.reservation.exception;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,13 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<Map<String, Object>> handleApiException(ApiException exception,
 																  HttpServletRequest request) {
 		return body(exception.getStatus(), exception.getMessage(), request);
+	}
+
+	/** Disjoncteur ouvert : 503 immédiat, sans attendre le service en panne. */
+	@ExceptionHandler(CallNotPermittedException.class)
+	public ResponseEntity<Map<String, Object>> handleOpenCircuit(CallNotPermittedException exception,
+																 HttpServletRequest request) {
+		return body(HttpStatus.SERVICE_UNAVAILABLE, "Service momentanément indisponible, réessayez", request);
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

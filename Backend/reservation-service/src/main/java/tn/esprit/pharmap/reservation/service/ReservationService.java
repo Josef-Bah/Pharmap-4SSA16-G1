@@ -74,17 +74,6 @@ public class ReservationService {
 				verifyPrescription(request.prescriptionId(), request.drugId());
 			}
 
-			try {
-				stockClient.hold(new StockClient.HoldRequest(
-					request.pharmacyId(), request.drugId(), request.quantity(), null));
-			} catch (FeignException exception) {
-				if (exception.status() == 409) {
-					throw new ApiException(HttpStatus.CONFLICT, "Stock insuffisant pour cette réservation");
-				}
-				throw unavailable("stock-service");
-			} catch (Exception exception) {
-				throw unavailable("stock-service");
-			}
 		}
 
 		Instant now = Instant.now();
@@ -98,18 +87,25 @@ public class ReservationService {
 			now.plus(HOLD_DURATION)
 		);
 
-		try {
-			reservation = repository.saveAndFlush(reservation);
-			statusHistoryRepository.save(
-				new ReservationStatusHistory(reservation, null,
-					ReservationStatus.PENDING, "SYSTEM"));
-			stockHoldRepository.save(new ReservationStockHold(reservation));
-		} catch (RuntimeException exception) {
-			if (integrationsEnabled) {
-				release(request, null);
+		// Enregistrée avant le blocage : stock-service exige son numéro. Un refus du stock annule la transaction.
+		reservation = repository.saveAndFlush(reservation);
+		if (integrationsEnabled) {
+			try {
+				stockClient.hold(new StockClient.HoldRequest(
+					request.pharmacyId(), request.drugId(), request.quantity(), reservation.getId()));
+			} catch (FeignException exception) {
+				if (exception.status() == 409) {
+					throw new ApiException(HttpStatus.CONFLICT, "Stock insuffisant pour cette réservation");
+				}
+				throw unavailable("stock-service");
+			} catch (Exception exception) {
+				throw unavailable("stock-service");
 			}
-			throw exception;
 		}
+		statusHistoryRepository.save(
+			new ReservationStatusHistory(reservation, null,
+				ReservationStatus.PENDING, "SYSTEM"));
+		stockHoldRepository.save(new ReservationStockHold(reservation));
 
 		eventPublisher.publish("reservation.created", reservation);
 		return reservation;
@@ -198,6 +194,14 @@ public class ReservationService {
 		Reservation reservation = lock(id);
 		requireStatus(reservation, ReservationStatus.ACCEPTED);
 		requireNotExpired(reservation);
+		if (integrationsEnabled) {
+			// Les boîtes sortent du stock : sans confirmation, elles y reviendraient à la fin du blocage
+			try {
+				stockClient.confirm(new StockClient.ConfirmRequest(id));
+			} catch (Exception exception) {
+				throw unavailable("stock-service");
+			}
+		}
 		ReservationStatus previousStatus = reservation.getStatus();
 		reservation.setStatus(ReservationStatus.PICKED_UP);
 		reservation = repository.saveAndFlush(reservation);
