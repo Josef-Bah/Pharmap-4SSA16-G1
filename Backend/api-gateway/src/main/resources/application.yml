@@ -59,6 +59,18 @@ spring:
               uri: lb://notification-service
               predicates:
                 - Path=/api/alerts/**,/api/notifications/**
+            - id: notification-swagger-ui
+              uri: lb://notification-service
+              predicates:
+                - Path=/notification-service/swagger-ui/**,/notification-service/swagger-ui.html
+              filters:
+                - RewritePath=/notification-service/(?<segment>.*), /${segment}
+            - id: notification-api-docs
+              uri: lb://notification-service
+              predicates:
+                - Path=/notification-service/v3/api-docs/**
+              filters:
+                - RewritePath=/notification-service/(?<segment>.*), /${segment}
 
 eureka:
   client:

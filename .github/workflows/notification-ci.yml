@@ -1,0 +1,26 @@
+name: Notification Service CI
+
+on:
+  push:
+    branches:
+      - reservation-service-Mehdi-Ben-Moussa
+    paths:
+      - Backend/notification-service/**
+      - .github/workflows/notification-ci.yml
+  pull_request:
+    paths:
+      - Backend/notification-service/**
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Run notification-service tests
+        working-directory: Backend/notification-service
+        run: ./mvnw -B test

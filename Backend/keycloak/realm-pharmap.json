@@ -4,7 +4,8 @@
   "roles": {
     "realm": [
       { "name": "PATIENT" },
-      { "name": "PHARMACIST" }
+      { "name": "PHARMACIST" },
+      { "name": "ADMIN" }
     ]
   },
   "clients": [
@@ -35,6 +36,14 @@
         { "type": "password", "value": "pharmacist123", "temporary": false }
       ],
       "realmRoles": ["PHARMACIST"]
+    },
+    {
+      "username": "admin-test",
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "admin123", "temporary": false }
+      ],
+      "realmRoles": ["ADMIN"]
     }
   ]
 }

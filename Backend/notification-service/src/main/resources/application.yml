@@ -13,6 +13,12 @@ spring:
     port: 5672
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
 
 eureka:
   client:
@@ -20,6 +26,11 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
   instance:
     prefer-ip-address: true
+    instance-id: ${spring.application.name}:${SERVER_PORT:8086}:${random.value}
+
+notification:
+  security:
+    enabled: ${NOTIFICATION_SECURITY_ENABLED:false}
 
 management:
   endpoints:
@@ -30,3 +41,5 @@ management:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+    url: ${SPRINGDOC_SWAGGER_UI_URL:/v3/api-docs}
+    config-url: ${SPRINGDOC_SWAGGER_UI_CONFIG_URL:/v3/api-docs/swagger-config}

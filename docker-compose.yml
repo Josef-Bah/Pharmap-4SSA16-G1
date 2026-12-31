@@ -151,6 +151,32 @@ services:
       JWT_JWK_SET_URI: http://keycloak:8080/realms/pharmap/protocol/openid-connect/certs
     ports: ["8080:8080"]
 
+  notification-service:
+    build:
+      context: ./Backend/notification-service
+    container_name: pharmap-notification
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8086
+      MONGO_URI: mongodb://mongodb:27017/pharmap_notification
+      RABBITMQ_HOST: rabbitmq
+      EUREKA_URL: http://eureka-server:8761/eureka
+      NOTIFICATION_SECURITY_ENABLED: "true"
+      JWT_ISSUER_URI: http://localhost:8180/realms/pharmap
+      JWT_JWK_SET_URI: http://keycloak:8080/realms/pharmap/protocol/openid-connect/certs
+      SPRINGDOC_SWAGGER_UI_URL: /notification-service/v3/api-docs
+      SPRINGDOC_SWAGGER_UI_CONFIG_URL: /notification-service/v3/api-docs/swagger-config
+    ports: ["8086:8086"]
+
 volumes:
   mysql-pharmacy-data:
   mysql-drugcatalog-data:
