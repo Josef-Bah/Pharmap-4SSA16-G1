@@ -64,8 +64,8 @@ for (const name of ['API-GATEWAY', 'CONFIG-SERVER', 'PHARMACY-SERVICE', 'DRUG-CA
   check(`${name} inscrit`, apps[name] > 0, `${apps[name] ?? 0} instance(s)`);
 }
 const answered = [];
-for (let i = 0; i < 6; i++) answered.push((await call('GET', '/api/pharmacies')).headers.get('x-served-by'));
-check('Répartition entre deux instances', new Set(answered).size === 2, answered.map((a) => a?.slice(-1)).join(' '));
+for (let i = 0; i < 12; i++) answered.push((await call('GET', '/api/stocks?drugId=1')).headers.get('x-stock-instance'));
+check('Répartition entre les deux instances de stock-service', new Set(answered).size === 2, answered.map((x) => x?.split(':')[1]).join(' '));
 for (const name of ['pharmacy', 'drug-catalog', 'stock', 'prescription', 'reservation', 'notification']) {
   const docs = (await call('GET', `/v3/api-docs/${name}-service`)).json;
   check(`Swagger de ${name}-service par la Gateway`, !!docs?.paths, `${Object.keys(docs?.paths ?? {}).length} chemins`);

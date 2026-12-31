@@ -2,6 +2,8 @@
 #   docker compose up -d --build                      toute l'application
 #   docker compose up -d --build frontend             pharmacy-service et ce dont il dépend
 #   docker compose up -d mysql-pharmacy rabbitmq keycloak   l'infrastructure seule (service lancé depuis l'IDE)
+#   docker compose --profile verification run --rm verification     vérification de bout en bout
+#   docker compose --profile monitoring up -d         Prometheus et Grafana
 # Détails : Documentation/08-dockerisation.md
 
 name: pharmap
@@ -58,14 +60,12 @@ x-platform-deps: &platform-deps
   config-server: { condition: service_healthy }
   keycloak: { condition: service_healthy }
 
-# Service d'un coéquipier, construit avec le correctif equipe/<service>.patch ; sa branche n'est pas modifiée
-x-patched-dockerfile: &patched-dockerfile |
+# Même construction pour drug-catalog-service et reservation-service : le cache Maven est partagé
+x-java21-dockerfile: &java21-dockerfile |
   FROM maven:3.9-eclipse-temurin-21 AS build
-  ARG SERVICE
   WORKDIR /build
-  COPY . .
-  COPY --from=equipe $${SERVICE}.patch /tmp/service.patch
-  RUN git apply /tmp/service.patch
+  COPY pom.xml .
+  COPY src src
   RUN --mount=type=cache,id=pharmap-m2,target=/root/.m2,sharing=locked mvn -B -ntp -Dmaven.test.skip=true package
   FROM eclipse-temurin:21-jre-alpine
   WORKDIR /app
@@ -93,6 +93,25 @@ x-pharmacy-env: &pharmacy-env
 x-pharmacy-deps: &pharmacy-deps
   <<: *platform-deps
   mysql-pharmacy: { condition: service_healthy }
+
+# ---------- stock-service : même définition pour ses deux instances ----------
+x-stock: &stock-base
+  <<: *spring-base
+  build: ./Backend/stock-service
+  image: ${DOCKERHUB_USER:-pharmap}/pharmap-stock-service:${IMAGE_TAG:-1.3.0}
+  volumes: ["stock-logs:/app/logs"]
+
+x-stock-env: &stock-env
+  <<: *service-env
+  DB_URL: jdbc:mysql://mysql-stock:3306/pharmap_stock?serverTimezone=UTC
+  MESSAGING_ENABLED: "true"
+  # Une annulation reçue par RabbitMQ sans jeton Keycloak valide est refusée
+  REQUIRE_EVENT_TOKEN: "true"
+  LOGGING_FILE_NAME: /app/logs/stock-service.log
+
+x-stock-deps: &stock-deps
+  <<: *platform-deps
+  mysql-stock: { condition: service_healthy }
 
 services:
   # ---------- Une base MySQL PAR microservice (aucune base partagée) ----------
@@ -177,8 +196,8 @@ services:
       start_interval: 3s
     restart: unless-stopped
     ports:
-      - "5672:5672"     # AMQP
-      - "${RABBITMQ_CONSOLE_PORT:-15672}:15672"   # console web (guest / guest)
+      - "${RABBITMQ_PORT:-5672}:5672"     # AMQP
+      - "${RABBITMQ_CONSOLE_PORT:-15673}:15672"   # console web (guest / guest)
     volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
 
   # ---------- Sécurité : realm pharmap importé au premier démarrage ----------
@@ -284,8 +303,10 @@ services:
       LOGGING_FILE_NAME: /app/logs/pharmacy-service-1.log
     depends_on: *pharmacy-deps
 
+  # Facultative, pour limiter la mémoire : docker compose --profile pharmacy-ha up -d
   pharmacy-service-2:
     <<: *pharmacy-base
+    profiles: ["pharmacy-ha"]
     container_name: pharmap-pharmacy-service-2
     environment:
       <<: *pharmacy-env
@@ -297,17 +318,13 @@ services:
       # La première instance crée le schéma et les données de démonstration
       pharmacy-service-1: { condition: service_healthy }
 
-  # ---------- Services de l'équipe : construits depuis leur branche GitHub, à un commit précis ----------
-  # Pour prendre une version plus récente : changer le commit dans context et dans image.
+  # ---------- Services des autres membres de l'équipe ----------
   drug-catalog-service:       # Youssef Bahdoudi
     <<: *spring-base
     build:
-      context: https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git#59716d52ee8fbd898720a22c0cc4f7c17b1334bd:Backend/drug-catalog-service
-      # Le correctif rend la lecture du catalogue publique, comme prévu (voir equipe/README.md)
-      additional_contexts: { equipe: ./equipe }
-      dockerfile_inline: *patched-dockerfile
-      args: { SERVICE: drug-catalog-service }
-    image: pharmap-equipe/drug-catalog-service:59716d5-corrige
+      context: ./Backend/drug-catalog-service
+      dockerfile_inline: *java21-dockerfile
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-drug-catalog-service:${IMAGE_TAG:-1.3.0}
     container_name: pharmap-drug-catalog-service
     environment:
       <<: *service-env
@@ -322,28 +339,42 @@ services:
       <<: *spring-healthcheck
       test: ["CMD", "wget", "-qO-", "http://localhost:8082/actuator/health"]
 
-  stock-service:              # Mohamed Rayen Souayah
-    <<: *spring-base
-    build: https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git#bea7b8105d2d87614cffce4978f6c8cea13ada25:Backend/stock-service
-    image: pharmap-equipe/stock-service:bea7b81
-    container_name: pharmap-stock-service
+  # MS3 stock-service (Mohamed Rayen Souayah) : code de cette branche, deux instances, une seule base
+  stock-service-1:
+    <<: *stock-base
+    container_name: pharmap-stock-service-1
     environment:
-      <<: *service-env
-      EUREKA_INSTANCE_HOST: stock-service
-      DB_URL: jdbc:mysql://mysql-stock:3306/pharmap_stock?serverTimezone=UTC
-      MESSAGING_ENABLED: "true"
+      <<: *stock-env
+      SERVER_PORT: 8083
+      EUREKA_INSTANCE_HOST: stock-service-1
     expose: ["8083"]
-    depends_on:
-      <<: *platform-deps
-      mysql-stock: { condition: service_healthy }
+    depends_on: *stock-deps
     healthcheck:
       <<: *spring-healthcheck
       test: ["CMD", "wget", "-qO-", "http://localhost:8083/actuator/health"]
 
+  stock-service-2:
+    <<: *stock-base
+    container_name: pharmap-stock-service-2
+    environment:
+      <<: *stock-env
+      SERVER_PORT: 8087
+      EUREKA_INSTANCE_HOST: stock-service-2
+      # Les tâches planifiées (envoi des événements, expiration) ne tournent que sur l'instance 1
+      PHARMAP_SCHEDULING_ENABLED: "false"
+    expose: ["8087"]
+    depends_on:
+      <<: *stock-deps
+      # La première instance crée les tables
+      stock-service-1: { condition: service_healthy }
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD", "wget", "-qO-", "http://localhost:8087/actuator/health"]
+
   prescription-service:       # Mohamed Dhia Rached
     <<: *spring-base
-    build: https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git#f8b9405c835b2db56fa747708f008a554a6360f2:Backend/prescription-service
-    image: pharmap-equipe/prescription-service:f8b9405
+    build: ./Backend/prescription-service
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-prescription-service:${IMAGE_TAG:-1.3.0}
     container_name: pharmap-prescription-service
     environment:
       <<: *service-env
@@ -360,12 +391,9 @@ services:
   reservation-service:        # Mehdi Ben Moussa
     <<: *spring-base
     build:
-      context: https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git#03e4550907d12e90bcadacaedb28e728f9a1b017:Backend/reservation-service
-      # Le correctif transmet le jeton aux autres services et envoie son numéro à stock-service (voir equipe/README.md)
-      additional_contexts: { equipe: ./equipe }
-      dockerfile_inline: *patched-dockerfile
-      args: { SERVICE: reservation-service }
-    image: pharmap-equipe/reservation-service:03e4550-corrige
+      context: ./Backend/reservation-service
+      dockerfile_inline: *java21-dockerfile
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-reservation-service:${IMAGE_TAG:-1.3.0}
     container_name: pharmap-reservation-service
     environment:
       <<: *service-env
@@ -429,7 +457,7 @@ services:
       config-server: { condition: service_healthy }
       keycloak: { condition: service_healthy }
       pharmacy-service-1: { condition: service_healthy }
-      pharmacy-service-2: { condition: service_healthy }
+      stock-service-1: { condition: service_healthy }
     healthcheck:
       <<: *spring-healthcheck
       test: ["CMD", "wget", "-qO-", "http://localhost:8085/actuator/health"]
@@ -454,6 +482,53 @@ services:
       start_interval: 2s
       start_period: 10s
 
+  # ---------- Vérification de bout en bout, à la demande ----------
+  verification:
+    image: node:24-alpine
+    container_name: pharmap-verification
+    profiles: ["verification"]
+    environment:
+      GATEWAY: http://api-gateway:8085
+      KEYCLOAK: http://keycloak:8080
+      EUREKA: http://eureka-server-1:8763
+    volumes: ["./equipe/verifier.mjs:/verifier.mjs:ro"]
+    command: ["node", "/verifier.mjs"]
+    depends_on:
+      frontend: { condition: service_healthy }
+      drug-catalog-service: { condition: service_healthy }
+      stock-service-2: { condition: service_healthy }
+      prescription-service: { condition: service_healthy }
+      reservation-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+
+  # ---------- Monitoring de stock-service, à la demande ----------
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: pharmap-prometheus
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=2d"]
+    ports: ["9090:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: pharmap-grafana
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      # Lecture du tableau de bord sans compte (démonstration locale)
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/stock-service.json
+    ports: ["3000:3000"]
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+
 # Réseau : tous les conteneurs partagent pharmap_default, créé par Compose, et se joignent par leur nom de service.
 
 volumes:
@@ -468,6 +543,8 @@ volumes:
   eureka-logs:
   config-logs:
   pharmacy-logs:
+  stock-logs:
   notification-logs:
   gateway-logs:
   frontend-logs:
+  prometheus-data:
