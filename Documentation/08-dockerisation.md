@@ -134,7 +134,7 @@ docker compose build eureka-server-1 config-server pharmacy-service-1 notificati
 ```
 
 ```powershell
-docker compose push eureka-server-1 config-server pharmacy-service-1 api-gateway frontend
+docker compose push eureka-server-1 config-server pharmacy-service-1 notification-service api-gateway frontend
 ```
 
 ## Tester sur KillerCoda
@@ -146,7 +146,7 @@ docker pull manel799/pharmap-eureka-server:1.3.0
 docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.3.0
 ```
 
-Puis l'application complète, qui demande environ 4 Go de mémoire :
+Puis `pharmacy-service` et tout ce dont il dépend, front compris (environ 4 Go de mémoire) :
 
 ```bash
 git clone -b pharmacy-service-manel-ouni https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git && cd Pharmap-4SSA16-G1
