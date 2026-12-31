@@ -71,9 +71,9 @@ export class LoadBalancingPage implements OnInit {
   }
 
   protected async run(): Promise<void> {
-    const pharmacy = this.ref.pharmacies()[0];
-    if (!pharmacy) {
-      this.error.set("Ajoutez d'abord une pharmacie dans « Pharmacies et médicaments ».");
+    const drug = this.ref.drugs()[0];
+    if (!drug) {
+      this.error.set("Ajoutez d'abord un médicament dans « Pharmacies et médicaments ».");
       return;
     }
     this.running.set(true);
@@ -81,7 +81,7 @@ export class LoadBalancingPage implements OnInit {
     this.calls.set([]);
     try {
       for (let i = 0; i < Math.min(this.count(), 200); i++) {
-        const response = await firstValueFrom(this.api.probeStock(pharmacy.id));
+        const response = await firstValueFrom(this.api.probeStock(drug.id));
         this.calls.update((list) => [...list, response.headers.get('X-Stock-Instance') ?? 'instance inconnue']);
       }
     } catch (e) {

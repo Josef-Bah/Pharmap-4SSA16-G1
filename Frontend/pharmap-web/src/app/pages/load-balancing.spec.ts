@@ -11,8 +11,8 @@ describe('LoadBalancingPage', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(LoadBalancingPage);
     fixture.detectChanges();
-    http.expectOne('/api/pharmacies').flush([{ id: 1, name: 'P', address: 'A', city: 'C' }]);
-    http.expectOne('/api/drugs').flush([]);
+    http.expectOne('/api/pharmacies').flush([]);
+    http.expectOne('/api/drugs').flush([{ id: 1, brandName: 'D', dosage: '1 g' }]);
     await tick();
 
     const page = fixture.componentInstance as unknown as {
@@ -23,7 +23,7 @@ describe('LoadBalancingPage', () => {
     page.count.set(3);
     const done = page.run();
     for (const instance of ['stock-service:8083', 'stock-service:8087', 'stock-service:8083']) {
-      http.expectOne('/api/stocks/pharmacy/1/summary').flush({}, { headers: { 'X-Stock-Instance': instance } });
+      http.expectOne('/api/stocks?drugId=1').flush([], { headers: { 'X-Stock-Instance': instance } });
       await tick();
     }
     await done;

@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { DrugInput, PharmacyInput, PharmapApi, errorMessage } from '../pharmap-api';
+import { Auth } from '../auth/auth';
 import { ReferenceData } from '../reference-data';
 
 const DEMO_PHARMACIES: PharmacyInput[] = [
@@ -27,7 +28,11 @@ const DEMO_DRUGS: DrugInput[] = [
     @if (loaded() && ref.pharmacies().length === 0 && ref.drugs().length === 0) {
       <div class="card row">
         <p class="empty">Les bases sont vides.</p>
-        <button type="button" [disabled]="busy()" (click)="loadDemo()">Charger des données de démonstration</button>
+        @if (auth.isAdmin()) {
+          <button type="button" [disabled]="busy()" (click)="loadDemo()">Charger des données de démonstration</button>
+        } @else {
+          <p class="empty">Connectez-vous avec le compte admin pour charger des données de démonstration.</p>
+        }
       </div>
     }
 
@@ -42,12 +47,14 @@ const DEMO_DRUGS: DrugInput[] = [
             }</tbody>
           </table></div>
         } @else { <p class="empty">Aucune pharmacie.</p> }
+        @if (auth.isAdmin()) {
         <form class="row add" (ngSubmit)="addPharmacy()">
           <label>Nom <input name="name" required [(ngModel)]="pharmacy.name"></label>
           <label>Adresse <input name="address" required [(ngModel)]="pharmacy.address"></label>
           <label>Ville <input name="city" required [(ngModel)]="pharmacy.city"></label>
           <button type="submit" [disabled]="busy()">Ajouter</button>
         </form>
+        }
       </section>
 
       <section class="card">
@@ -60,6 +67,7 @@ const DEMO_DRUGS: DrugInput[] = [
             }</tbody>
           </table></div>
         } @else { <p class="empty">Aucun médicament.</p> }
+        @if (auth.isAdmin()) {
         <form class="row add" (ngSubmit)="addDrug()">
           <label>Nom <input name="brand" required [(ngModel)]="drug.brandName"></label>
           <label>DCI <input name="dci" required [(ngModel)]="drug.dci"></label>
@@ -69,6 +77,7 @@ const DEMO_DRUGS: DrugInput[] = [
           <label class="check"><input type="checkbox" name="rx" [(ngModel)]="drug.requiresPrescription"> Sur ordonnance</label>
           <button type="submit" [disabled]="busy()">Ajouter</button>
         </form>
+        }
       </section>
     </div>
   `,
@@ -78,6 +87,7 @@ export class ReferencesPage implements OnInit {
   private readonly api = inject(PharmapApi);
   protected readonly ref = inject(ReferenceData);
 
+  protected readonly auth = inject(Auth);
   protected readonly loaded = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');

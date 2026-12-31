@@ -104,10 +104,10 @@ classDiagram
 | GET | `/api/stocks/pharmacy/{pharmacyId}/summary` | 200 | Tableau de bord : ruptures, stocks bas, articles à traiter | PHARMACIST |
 | POST | `/api/stocks/check-availability` | 200, 400, 404, 503 | Vérifier une quantité avant achat, sans bloquer le stock | public |
 | PUT | `/api/stocks/{pharmacyId}/{drugId}` | 200, 400, 404, 409, 503 | Fixer la quantité (crée l'article si besoin) | PHARMACIST |
-| DELETE | `/api/stocks/{id}` | 204, 404, 409 | Supprimer un article sans réservation ni mouvement; l'historique est conservé | PHARMACIST |
-| POST | `/api/stocks/hold` | 200, 400, 404, 409 | Bloquer des unités (idempotent sur reservationId) | interne (Reservation) |
-| POST | `/api/stocks/release` | 200, 400, 404, 409 | Libérer un blocage (idempotent) | interne (Reservation) |
-| POST | `/api/stocks/confirm` | 200, 400, 404, 409 | Confirmer le retrait en pharmacie | interne (Reservation) |
+| DELETE | `/api/stocks/{id}` | 204, 404, 409 | Supprimer un article sans réservation ni mouvement; l'historique est conservé | ADMIN |
+| POST | `/api/stocks/hold` | 200, 400, 404, 409 | Bloquer des unités (idempotent sur reservationId) | connecté |
+| POST | `/api/stocks/release` | 200, 400, 404, 409 | Libérer un blocage (idempotent) | connecté |
+| POST | `/api/stocks/confirm` | 200, 400, 404, 409 | Confirmer le retrait en pharmacie | PHARMACIST |
 | GET | `/api/stocks/{id}/movements?limit=` | 200, 404 | Historique des mouvements d'un article | PHARMACIST |
 
 Exemple de vérification avant achat :
@@ -232,6 +232,14 @@ Le profil `xampp` crée la base `pharmap_stock` et ses tables au premier démarr
 ```
 
 Ils couvrent notamment : aucune sur-réservation avec 25 blocages simultanés sur 10 unités, blocages rejoués sans effet, codes HTTP du contrat, circuit breaker qui s'ouvre quand un service est en panne, événements conservés quand le broker est indisponible.
+
+## Sécurité Keycloak (Homework S9)
+
+Le service vérifie lui-même chaque jeton (signature, expiration, `iss`), puis le rôle et la pharmacie.
+Un `ADMIN` a aussi tous les droits d'un `PHARMACIST`, qui ne gère que sa pharmacie (claim `pharmacyId`).
+Les appels protégés répondent `401` sans jeton et `403` si le rôle ne suffit pas.
+
+Détails, comptes de démonstration et tests : [Documentation/10-securite-keycloak-stock.md](../../Documentation/10-securite-keycloak-stock.md).
 
 ## Conteneurisation (Homework S8)
 

@@ -44,9 +44,17 @@ public class OutboxEvent {
     @Column(nullable = false)
     private int attempts;
 
-    public OutboxEvent(String routingKey, String payload, Instant createdAt) {
+    /**
+     * Jeton de l'utilisateur à l'origine de l'événement, transmis dans le message RabbitMQ.
+     * Effacé dès la publication ; null pour un événement du système (blocage expiré).
+     */
+    @Column(name = "bearer_token", length = 4096)
+    private String bearerToken;
+
+    public OutboxEvent(String routingKey, String payload, Instant createdAt, String bearerToken) {
         this.routingKey = routingKey;
         this.payload = payload;
         this.createdAt = createdAt;
+        this.bearerToken = bearerToken;
     }
 }

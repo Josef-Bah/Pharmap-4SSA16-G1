@@ -132,8 +132,8 @@ export class PharmapApi {
   }
 
   /** Réponse complète : l'en-tête X-Stock-Instance indique l'instance qui a répondu. */
-  probeStock(pharmacyId: number): Observable<HttpResponse<StockSummary>> {
-    return this.http.get<StockSummary>(`/api/stocks/pharmacy/${pharmacyId}/summary`, { observe: 'response' });
+  probeStock(drugId: number): Observable<HttpResponse<StockItem[]>> {
+    return this.http.get<StockItem[]>('/api/stocks', { params: { drugId }, observe: 'response' });
   }
 
   // --- pharmacy-service et drug-catalog-service ---
@@ -160,6 +160,12 @@ export function errorMessage(error: unknown): string {
     const body = error.error as { message?: string; details?: Record<string, unknown> } | null;
     if (error.status === 400 && body?.details) {
       return Object.values(body.details).join(', ');
+    }
+    if (error.status === 401) {
+      return 'Connectez-vous pour effectuer cette action.';
+    }
+    if (error.status === 403) {
+      return "Votre compte n'a pas le droit d'effectuer cette action.";
     }
     if (body?.message) {
       return body.message;

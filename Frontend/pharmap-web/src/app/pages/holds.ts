@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, firstValueFrom } from 'rxjs';
 import { Hold, PharmapApi, errorMessage } from '../pharmap-api';
+import { Auth } from '../auth/auth';
 import { ReferenceData } from '../reference-data';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -21,6 +22,12 @@ const STATUS_LABELS: Record<string, string> = {
 
     @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
 
+    @if (!auth.claims()) {
+      <div class="card row">
+        <p class="empty">Il faut un compte pour réserver.</p>
+        <button type="button" (click)="auth.login()">Se connecter</button>
+      </div>
+    } @else {
     <form class="card" (ngSubmit)="hold()">
       <div class="row">
         <label>N° de réservation
@@ -40,10 +47,13 @@ const STATUS_LABELS: Record<string, string> = {
           <input type="number" min="1" name="quantity" [ngModel]="quantity()" (ngModelChange)="quantity.set($event)">
         </label>
         <button type="submit" [disabled]="pharmacyId() === null || drugId() === null">Bloquer</button>
-        <button type="button" class="ghost" (click)="confirm()">Confirmer le retrait</button>
+        @if (auth.isAdmin() || auth.ownPharmacyId() === pharmacyId()) {
+          <button type="button" class="ghost" (click)="confirm()">Confirmer le retrait</button>
+        }
         <button type="button" class="ghost" (click)="release()">Libérer</button>
       </div>
     </form>
+    }
 
     @if (result(); as h) {
       <div class="card">
@@ -60,6 +70,7 @@ export class HoldsPage implements OnInit {
   private readonly api = inject(PharmapApi);
   protected readonly ref = inject(ReferenceData);
 
+  protected readonly auth = inject(Auth);
   protected readonly error = signal('');
   protected readonly reservationId = signal(Math.floor(Date.now() / 1000) % 1_000_000);
   protected readonly pharmacyId = signal<number | null>(null);

@@ -20,6 +20,14 @@ spring:
     port: 5672
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Valeur exigée dans le claim iss : l'adresse publique de Keycloak
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          # Adresse des clés publiques ; dans Docker : http://keycloak:8080/...
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
 
 eureka:
   client:
@@ -73,6 +81,8 @@ pharmap:
   messaging:
     # false : les événements sont seulement journalisés (pas de RabbitMQ requis)
     enabled: ${MESSAGING_ENABLED:false}
+    # true : une annulation (reservation.cancelled) sans jeton valide est refusée
+    require-token: ${REQUIRE_EVENT_TOKEN:false}
   integration:
     # true : PUT /api/stocks vérifie pharmacie et médicament via OpenFeign
     validate-references: ${VALIDATE_REFERENCES:true}

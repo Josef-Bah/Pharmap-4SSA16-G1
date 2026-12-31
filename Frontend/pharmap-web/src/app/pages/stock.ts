@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { LEVEL_LABELS, Movement, PharmapApi, StockItem, StockLevel, StockSummary, errorMessage } from '../pharmap-api';
+import { Auth } from '../auth/auth';
 import { ReferenceData } from '../reference-data';
 
 @Component({
@@ -16,18 +17,25 @@ import { ReferenceData } from '../reference-data';
     @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
     @if (success()) { <p class="notice ok" role="status">{{ success() }}</p> }
 
-    @if (loaded() && (ref.pharmacies().length === 0 || ref.drugs().length === 0)) {
+    @if (!canUse()) {
+      <div class="card row">
+        <p class="empty">Cette page est réservée aux pharmaciens et aux administrateurs.</p>
+        @if (!auth.claims()) { <button type="button" (click)="auth.login()">Se connecter</button> }
+      </div>
+    }
+
+    @if (canUse() && loaded() && (ref.pharmacies().length === 0 || ref.drugs().length === 0)) {
       <div class="card">
         <p class="empty">Il faut au moins une pharmacie et un médicament.
           <a routerLink="/referentiels">Les ajouter</a></p>
       </div>
     }
 
-    @if (ref.pharmacies().length > 0) {
+    @if (canUse() && pharmacies().length > 0) {
       <div class="card row">
         <label>Pharmacie
           <select name="pharmacy" [ngModel]="pharmacyId()" (ngModelChange)="pharmacyId.set($event); refresh()">
-            @for (p of ref.pharmacies(); track p.id) { <option [ngValue]="p.id">{{ p.name }}, {{ p.city }}</option> }
+            @for (p of pharmacies(); track p.id) { <option [ngValue]="p.id">{{ p.name }}, {{ p.city }}</option> }
           </select>
         </label>
         <label>Niveau
@@ -73,7 +81,7 @@ import { ReferenceData } from '../reference-data';
                   <td>
                     <button type="button" class="ghost small" (click)="edit(item)">Modifier</button>
                     <button type="button" class="ghost small" (click)="showHistory(item)">Historique</button>
-                    <button type="button" class="ghost small" (click)="remove(item)">Supprimer</button>
+                    @if (auth.isAdmin()) { <button type="button" class="ghost small" (click)="remove(item)">Supprimer</button> }
                   </td>
                 </tr>
               }
@@ -124,7 +132,14 @@ import { ReferenceData } from '../reference-data';
 export class StockPage implements OnInit {
   private readonly api = inject(PharmapApi);
   protected readonly ref = inject(ReferenceData);
+  protected readonly auth = inject(Auth);
   protected readonly labels = LEVEL_LABELS;
+
+  /** Confort d'affichage : le contrôle réel est fait par stock-service. */
+  protected readonly canUse = computed(() => this.auth.isAdmin() || this.auth.ownPharmacyId() !== null);
+  protected readonly pharmacies = computed(() =>
+    this.ref.pharmacies().filter((p) => this.auth.isAdmin() || p.id === this.auth.ownPharmacyId()),
+  );
 
   protected readonly loaded = signal(false);
   protected readonly busy = signal(false);
@@ -141,9 +156,10 @@ export class StockPage implements OnInit {
   protected readonly movements = signal<Movement[]>([]);
 
   async ngOnInit(): Promise<void> {
+    if (!this.canUse()) return;
     try {
       await this.ref.load();
-      this.pharmacyId.set(this.ref.pharmacies()[0]?.id ?? null);
+      this.pharmacyId.set(this.pharmacies()[0]?.id ?? null);
       this.drugId.set(this.ref.drugs()[0]?.id ?? null);
       this.loaded.set(true);
     } catch (e) {

@@ -45,8 +45,9 @@ public class OutboxRelay {
         for (OutboxEvent event : batch) {
             event.setAttempts(event.getAttempts() + 1);
             try {
-                publisher.publish(event.getRoutingKey(), event.getPayload());
+                publisher.publish(event.getRoutingKey(), event.getPayload(), event.getBearerToken());
                 event.setPublishedAt(Instant.now(clock));
+                event.setBearerToken(null);     // un jeton ne reste pas en base une fois transmis
                 repository.save(event);
                 published++;
             } catch (RuntimeException failure) {

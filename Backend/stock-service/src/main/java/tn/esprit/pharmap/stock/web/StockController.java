@@ -2,9 +2,11 @@ package tn.esprit.pharmap.stock.web;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,6 +35,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/stocks")
 @Tag(name = "Stock", description = "Disponibilité des médicaments par pharmacie, blocages et mouvements")
+@SecurityRequirement(name = "keycloak")
 public class StockController {
 
     private final StockService stock;
@@ -62,6 +65,7 @@ public class StockController {
     }
 
     @GetMapping("/pharmacy/{pharmacyId}")
+    @PreAuthorize("@stockAccess.canManagePharmacy(authentication, #pharmacyId)")
     @Operation(summary = "Stock d'une pharmacie", description = "Filtre optionnel par niveau : OUT_OF_STOCK, LOW ou AVAILABLE.")
     public List<StockItemResponse> byPharmacy(@PathVariable long pharmacyId,
                                               @RequestParam(required = false) StockLevel level) {
@@ -69,6 +73,7 @@ public class StockController {
     }
 
     @GetMapping("/pharmacy/{pharmacyId}/summary")
+    @PreAuthorize("@stockAccess.canManagePharmacy(authentication, #pharmacyId)")
     @Operation(summary = "Tableau de bord du stock d'une pharmacie",
             description = "Totaux d'unités, ruptures, stocks bas et les articles qui demandent une action.")
     public SummaryResponse summary(@PathVariable long pharmacyId) {
@@ -76,6 +81,7 @@ public class StockController {
     }
 
     @PutMapping("/{pharmacyId}/{drugId}")
+    @PreAuthorize("@stockAccess.canManagePharmacy(authentication, #pharmacyId)")
     @Operation(summary = "Fixer la quantité d'un médicament dans une pharmacie",
             description = "Crée l'article si besoin. Vérifie pharmacie et médicament auprès de leurs services (OpenFeign).")
     @ApiResponse(responseCode = "200", description = "Stock mis à jour")
@@ -119,6 +125,7 @@ public class StockController {
     }
 
     @PostMapping("/confirm")
+    @PreAuthorize("@stockAccess.canConfirm(authentication, #request.reservationId())")
     @Operation(summary = "Confirmer le retrait en pharmacie",
             description = "Les unités sortent définitivement du stock. Idempotent.")
     @ApiResponse(responseCode = "404", description = "Aucun blocage pour cette réservation")
@@ -128,6 +135,7 @@ public class StockController {
     }
 
     @GetMapping("/{id}/movements")
+    @PreAuthorize("@stockAccess.canManageItem(authentication, #id)")
     @Operation(summary = "Historique des mouvements d'un article", description = "Du plus récent au plus ancien, 200 lignes au maximum.")
     @ApiResponse(responseCode = "404", description = "Article introuvable")
     public List<MovementResponse> movements(@PathVariable long id, @RequestParam(defaultValue = "50") int limit) {

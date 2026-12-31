@@ -5,6 +5,14 @@
       <a [routerLink]="link.path" routerLinkActive="active">{{ link.label }}</a>
     }
   </nav>
+  <div class="account">
+    @if (auth.claims()) {
+      <span>{{ auth.name() }} ({{ auth.roles().join(', ') }})</span>
+      <button type="button" class="ghost small" (click)="auth.logout()">Se déconnecter</button>
+    } @else {
+      <button type="button" class="small" (click)="auth.login()">Se connecter</button>
+    }
+  </div>
 </header>
 
 <main>

@@ -17,4 +17,5 @@ nav a {
 }
 nav a:hover { background: var(--soft); }
 nav a.active { background: var(--brand); color: #fff; }
+.account { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: .9rem; }
 main { max-width: 1120px; margin: 0 auto; padding: 24px; }

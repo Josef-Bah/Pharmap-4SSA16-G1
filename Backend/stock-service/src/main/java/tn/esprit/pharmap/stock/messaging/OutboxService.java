@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import tn.esprit.pharmap.stock.domain.OutboxEvent;
 import tn.esprit.pharmap.stock.domain.StockItem;
 import tn.esprit.pharmap.stock.repository.OutboxEventRepository;
+import tn.esprit.pharmap.stock.security.BearerTokens;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
@@ -40,6 +41,7 @@ public class OutboxService {
         payload.put("available", item.available());
         payload.put("lowStockThreshold", item.getLowStockThreshold());
         payload.put("occurredAt", now.toString());
-        repository.save(new OutboxEvent(routingKey, json.writeValueAsString(payload), now));
+        repository.save(new OutboxEvent(routingKey, json.writeValueAsString(payload), now,
+                BearerTokens.current().orElse(null)));
     }
 }

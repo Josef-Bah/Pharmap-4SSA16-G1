@@ -33,6 +33,7 @@ flowchart LR
   S1 & S2 <-->|événements| R[[RabbitMQ]]
   P --> DP[(mysql-pharmacy)]
   D --> DD[(mysql-drugcatalog)]
+  G & S1 & S2 -.->|clés publiques| K[keycloak :8180]
   E1[eureka-server-1 :8761] <-->|réplication| E2[eureka-server-2 :8762]
 ```
 
@@ -56,6 +57,7 @@ Dans IntelliJ : configuration **Stock - Docker Compose**, bouton Run.
 | http://localhost:4200 | Front |
 | http://localhost:18080/swagger-ui.html | API Gateway (Swagger) |
 | http://localhost:8761 et http://localhost:8762 | Eureka |
+| http://localhost:8180 | Keycloak (admin / admin) |
 | http://localhost:15673 | RabbitMQ (guest / guest) |
 
 Port déjà utilisé : créer un fichier `.env` à la racine, par exemple `GATEWAY_PORT=18081`. Variables disponibles : `FRONT_PORT`, `GATEWAY_PORT`, `EUREKA1_PORT`, `EUREKA2_PORT`, `STOCK1_PORT`, `STOCK2_PORT`, `MYSQL_STOCK_PORT`, `RABBITMQ_UI_PORT`.
@@ -70,14 +72,16 @@ docker compose -f docker-compose.stock.yml build
 docker compose -f docker-compose.stock.yml push stock-service-1 eureka-server-1 config-server api-gateway front
 ```
 
-Le nom d'image `rayensouayah07/<image>:1.0` remplace le `docker tag` de l'atelier. Les images des deux autres membres ne sont pas publiées.
+Le nom d'image `rayensouayah07/<image>:1.1` (`1.0` : version S8, `1.1` : avec la sécurité S9) remplace le `docker tag` de l'atelier. Les images des deux autres membres ne sont pas publiées.
 
 ## Scénario de validation
 
-1. **Données** : front, page « Pharmacies et médicaments », bouton « Charger des données de démonstration ».
-2. **Synchrone** : `PUT http://localhost:18080/api/stocks/999/1` avec `{"quantity": 5}` renvoie 404 « Pharmacie 999 introuvable ». stock-service a interrogé pharmacy-service.
+Depuis le Homework S9, les actions protégées demandent un compte Keycloak : voir [10. Sécurité](10-securite-keycloak-stock.md).
+
+1. **Données** : front, se connecter en `admin` / `admin`, page « Pharmacies et médicaments », bouton « Charger des données de démonstration ».
+2. **Synchrone** : `PUT http://localhost:18080/api/stocks/999/1` avec `{"quantity": 5}` et le jeton de `admin` renvoie 404 « Pharmacie 999 introuvable ». stock-service a interrogé pharmacy-service.
 3. **Panne** : `docker stop pharmacy-service`, puis modifier un stock : réponse 503, rien n'est enregistré. Relancer avec `docker start pharmacy-service`.
-4. **Asynchrone** : bloquer 2 unités dans « Réservations » et noter le numéro. Dans RabbitMQ, exchange `pharmap.events`, publier avec la routing key `reservation.cancelled` et le contenu `{"reservationId": <numéro>}`. Les unités sont libérées dans « Stock ».
+4. **Asynchrone** : bloquer 2 unités dans « Réservations » et noter le numéro. Publier `reservation.cancelled` avec un jeton (fonction `Send-Cancel` du document 10). Les unités sont libérées dans « Stock ».
 5. **Load balancing** : page « Load balancing », 40 requêtes : les deux instances répondent. L'en-tête `X-Stock-Instance` donne l'instance.
 6. **Tolérance aux pannes** : `docker stop stock-service-2`, recommencer : tout passe par l'instance 8083.
 7. **Volumes** : `down` puis `up -d` : les données sont toujours là.

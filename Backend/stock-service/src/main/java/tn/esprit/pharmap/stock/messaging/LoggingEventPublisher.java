@@ -16,7 +16,7 @@ public class LoggingEventPublisher implements EventPublisher {
     private static final Logger log = LoggerFactory.getLogger(LoggingEventPublisher.class);
 
     @Override
-    public void publish(String routingKey, String jsonPayload) {
+    public void publish(String routingKey, String jsonPayload, String bearerToken) {
         log.info("[événement local] {} -> {}", routingKey, jsonPayload);
     }
 }
