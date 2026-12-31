@@ -4,6 +4,7 @@
 #    leurs registres ; chaque microservice est donc visible sur les deux tableaux de bord.
 #    IntelliJ : Run configuration > Active profiles = peer1 (puis une 2e configuration avec peer2)
 #    Ligne de commande : java -jar eureka-server.jar --spring.profiles.active=peer1
+#    Docker : EUREKA_HOST et EUREKA_PEERS donnent les noms des conteneurs (voir docker-compose.yml)
 
 server:
   port: ${SERVER_PORT:8761}
@@ -52,13 +53,13 @@ server:
   port: 8761
 eureka:
   instance:
-    hostname: localhost
+    hostname: ${EUREKA_HOST:localhost}
     instance-id: eureka-server:8761
   client:
     register-with-eureka: true
     fetch-registry: true
     service-url:
-      defaultZone: http://127.0.0.1:8762/eureka/
+      defaultZone: ${EUREKA_PEERS:http://127.0.0.1:8762/eureka/}
 
 ---
 # Instance 2
@@ -70,10 +71,10 @@ server:
   port: 8762
 eureka:
   instance:
-    hostname: 127.0.0.1
+    hostname: ${EUREKA_HOST:127.0.0.1}
     instance-id: eureka-server:8762
   client:
     register-with-eureka: true
     fetch-registry: true
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_PEERS:http://localhost:8761/eureka/}
