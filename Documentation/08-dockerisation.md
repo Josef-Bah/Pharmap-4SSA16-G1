@@ -144,8 +144,8 @@ docker compose push eureka-server-1 config-server pharmacy-service-1 api-gateway
 Dans *Playgrounds > Ubuntu*, tester d'abord une image seule, comme dans l'énoncé :
 
 ```bash
-docker pull manel799/pharmap-eureka-server:1.2.1
-docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.2.1
+docker pull manel799/pharmap-eureka-server:1.2.2
+docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.2.2
 ```
 
 Puis l'application complète, qui demande environ 4 Go de mémoire :

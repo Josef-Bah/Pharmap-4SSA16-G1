@@ -6,6 +6,9 @@ interface User {
   roles: string[];
   /** Pharmacie gérée par un PHARMACIST (claim pharmacyId du jeton). */
   pharmacyId?: number;
+  username?: string;
+  issuer?: string;
+  expiresAt?: Date;
 }
 
 /** Session Keycloak de l'utilisateur. Le front ne voit jamais le mot de passe : il est saisi chez Keycloak. */
@@ -86,6 +89,9 @@ export class Auth {
             name: claims['name'] ?? claims['preferred_username'],
             roles: claims.realm_access?.roles ?? [],
             pharmacyId: claims['pharmacyId'],
+            username: claims['preferred_username'],
+            issuer: claims.iss,
+            expiresAt: claims.exp ? new Date(claims.exp * 1000) : undefined,
           }
         : null,
     );

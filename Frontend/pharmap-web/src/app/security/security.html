@@ -1,0 +1,58 @@
+<h2>Sécurité</h2>
+<p class="muted">Contenu du jeton Keycloak et vérification des droits à travers l'API Gateway.</p>
+
+@if (auth.user(); as user) {
+  <section class="panel">
+    <h3>Jeton de l'utilisateur</h3>
+    <dl>
+      <dt>Utilisateur</dt><dd>{{ user.username }}</dd>
+      <dt>Rôles (realm_access.roles)</dt><dd>{{ user.roles.join(', ') || 'aucun' }}</dd>
+      <dt>Pharmacie (pharmacyId)</dt><dd>{{ user.pharmacyId ?? 'aucune' }}</dd>
+      <dt>Émetteur (iss)</dt><dd>{{ user.issuer }}</dd>
+      <dt>Expiration (exp)</dt><dd>{{ user.expiresAt | date: 'HH:mm:ss' }}</dd>
+    </dl>
+  </section>
+
+  <section class="panel table-wrap">
+    <div class="row between">
+      <h3>Test des droits</h3>
+      <button class="primary" type="button" [disabled]="running()" (click)="start()">Lancer les tests</button>
+    </div>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <table>
+      <thead>
+        <tr><th>Appel</th><th>Sans jeton</th><th>Avec mon jeton</th><th>Attendu</th><th>Résultat</th></tr>
+      </thead>
+      <tbody>
+        @for (check of checks; track check.label) {
+          @let result = results()[$index];
+          <tr>
+            <td>{{ check.label }}<br /><code>{{ check.method }} {{ check.url }}</code></td>
+            <td>{{ result?.anonymous ?? '–' }}</td>
+            <td>{{ result?.mine ?? '–' }}</td>
+            <td>{{ result ? check.anonymous + ' puis ' + result.expected : '–' }}</td>
+            <td>
+              @if (result) {
+                <span class="badge" [class.ko]="!result.ok">{{ result.ok ? 'Conforme' : 'Non conforme' }}</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (results().length === checks.length) {
+      <p role="status">{{ passed() }} test(s) conforme(s) sur {{ checks.length }}.</p>
+    }
+    <p class="muted">
+      401 : non connecté. 403 : droit insuffisant. 400 et 404 : accès accordé, mais demande volontairement
+      invalide pour ne rien modifier.
+    </p>
+  </section>
+} @else {
+  <section class="panel">
+    <p>Connectez-vous pour voir votre jeton et tester vos droits.</p>
+    <button class="primary" type="button" (click)="auth.login()">Se connecter</button>
+  </section>
+}

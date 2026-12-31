@@ -44,7 +44,7 @@ x-healthcheck: &spring-healthcheck
 x-pharmacy: &pharmacy-base
   <<: *spring-base
   build: ./Backend/pharmacy-service
-  image: ${DOCKERHUB_USER:-pharmap}/pharmap-pharmacy-service:${IMAGE_TAG:-1.2.1}
+  image: ${DOCKERHUB_USER:-pharmap}/pharmap-pharmacy-service:${IMAGE_TAG:-1.2.2}
   # Aucun port publié : le service n'est joignable que par la Gateway
   expose: ["8081"]
   volumes: ["pharmacy-logs:/app/logs"]
@@ -182,7 +182,7 @@ services:
   eureka-server-1:
     <<: *spring-base
     build: ./Backend/eureka-server
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.2.1}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.2.2}
     container_name: pharmap-eureka-server-1
     environment:
       <<: *spring-env
@@ -204,7 +204,7 @@ services:
   eureka-server-2:
     <<: *spring-base
     build: ./Backend/eureka-server
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.2.1}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-eureka-server:${IMAGE_TAG:-1.2.2}
     container_name: pharmap-eureka-server-2
     environment:
       <<: *spring-env
@@ -229,7 +229,7 @@ services:
   config-server:
     <<: *spring-base
     build: ./Backend/config-server
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-config-server:${IMAGE_TAG:-1.2.1}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-config-server:${IMAGE_TAG:-1.2.2}
     container_name: pharmap-config-server
     environment:
       <<: *spring-env
@@ -270,7 +270,7 @@ services:
   api-gateway:
     <<: *spring-base
     build: ./Backend/api-gateway
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-api-gateway:${IMAGE_TAG:-1.2.1}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-api-gateway:${IMAGE_TAG:-1.2.2}
     container_name: pharmap-api-gateway
     environment:
       <<: *spring-env
@@ -302,7 +302,7 @@ services:
   # ---------- Front-end Angular (nginx) : n'appelle que la Gateway ----------
   frontend:
     build: ./Frontend/pharmap-web
-    image: ${DOCKERHUB_USER:-pharmap}/pharmap-web:${IMAGE_TAG:-1.2.1}
+    image: ${DOCKERHUB_USER:-pharmap}/pharmap-web:${IMAGE_TAG:-1.2.2}
     container_name: pharmap-web
     restart: unless-stopped
     ports: ["4200:80"]

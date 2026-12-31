@@ -75,7 +75,10 @@ Il n'y a donc pas besoin de modifier le fichier `hosts` de Windows.
 
 ## Vérifier pendant la validation
 
-Obtenir un jeton (PowerShell) :
+**Dans le front.** Se connecter, ouvrir « Sécurité », puis « Lancer les tests » : la page affiche le contenu du jeton et compare, sans jeton
+puis avec, les réponses de la Gateway aux droits attendus. À refaire avec chaque compte de démonstration ; rien n'est modifié.
+
+**En ligne de commande.** Obtenir un jeton (PowerShell) :
 
 ```powershell
 function Get-Token($u) { (Invoke-RestMethod "http://localhost:8180/realms/pharmap/protocol/openid-connect/token" -Method Post -Body @{ grant_type="password"; client_id="pharmap-web"; username=$u; password=$u }).access_token }

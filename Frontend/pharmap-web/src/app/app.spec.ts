@@ -15,6 +15,6 @@ describe('App', () => {
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('h1')?.textContent).toContain('Pharmap');
-    expect(page.querySelectorAll('nav a').length).toBe(2);
+    expect(page.querySelectorAll('nav a').length).toBe(3);
   });
 });

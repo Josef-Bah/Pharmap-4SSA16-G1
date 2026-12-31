@@ -25,5 +25,9 @@ export const routes: Routes = [
     path: 'load-balancing',
     loadComponent: () => import('./load-balancing/load-balancing').then((m) => m.LoadBalancing),
   },
+  {
+    path: 'securite',
+    loadComponent: () => import('./security/security').then((m) => m.Security),
+  },
   { path: '**', redirectTo: 'pharmacies' },
 ];
