@@ -13,8 +13,8 @@ import tn.esprit.pharmap.lbconfig.RandomLoadBalancerConfiguration;
  * Répartition de charge (Spring Cloud LoadBalancer), un algorithme par microservice :
  * <ul>
  *   <li>drug-catalog-service : aléatoire (Random) ;</li>
- *   <li>prescription-service : hachage sur l'en-tête X-Patient-Id (un patient est toujours servi
- *       par la même instance) ;</li>
+ *   <li>prescription-service : hachage sur l'en-tête X-Patient-Id, rempli à partir du jeton par
+ *       UserIdHeaderFilter (un patient est toujours servi par la même instance) ;</li>
  *   <li>les autres : round robin (algorithme par défaut).</li>
  * </ul>
  * Les classes de configuration sont dans tn.esprit.pharmap.lbconfig, hors du scan de composants :

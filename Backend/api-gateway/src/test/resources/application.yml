@@ -4,6 +4,13 @@ spring:
   cloud:
     config:
       enabled: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # jamais appelée : les tests fournissent leurs propres jetons
+          issuer-uri: http://localhost:8180/realms/pharmap
+          jwk-set-uri: http://localhost:1/certs
 eureka:
   client:
     enabled: false

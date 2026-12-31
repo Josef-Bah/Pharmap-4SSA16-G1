@@ -14,7 +14,7 @@ Cette configuration : Mohamed Dhia Rached.
 | `/api/pharmacies/**` | pharmacy-service | round robin (défaut) | non |
 | `/api/drugs/**`, `/api/categories/**` | drug-catalog-service | **Random** | non |
 | `/api/stocks/**` | stock-service | round robin | non |
-| `/api/prescriptions/**` | prescription-service | **hachage sur `X-Patient-Id`** | **oui**, fallback `/fallback/prescription-service` |
+| `/api/prescriptions/**` | prescription-service | **hachage sur `X-Patient-Id` (rempli depuis le jeton)** | **oui**, fallback `/fallback/prescription-service` |
 | `/api/reservations/**` | reservation-service | round robin | non |
 | `/api/alerts/**`, `/api/notifications/**` | notification-service | round robin | non |
 

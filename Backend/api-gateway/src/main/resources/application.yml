@@ -9,6 +9,14 @@ spring:
     name: api-gateway
   config:
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # valeur exigée dans le claim iss du jeton : l'adresse publique de Keycloak
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          # adresse où télécharger les clés publiques (dans Docker : http://keycloak:8080/...)
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
   cloud:
     gateway:
       server:
@@ -33,7 +41,7 @@ spring:
               uri: lb://stock-service
               predicates:
                 - Path=/api/stocks/**
-            - id: prescription-service          # load balancer : hachage X-Patient-Id + circuit breaker
+            - id: prescription-service          # load balancer : hachage par utilisateur + circuit breaker
               uri: lb://prescription-service
               predicates:
                 - Path=/api/prescriptions/**
