@@ -212,7 +212,7 @@ Le service démarre même sans Eureka ni Config Server (ils sont optionnels en l
 ### Sans Docker : scénario intégré avec XAMPP
 
 Démarrer **MySQL** dans le panneau XAMPP (port 3306, utilisateur `root` sans mot de passe),
-Eureka sur `8761`, puis Pharmacy et Drug Catalog avec leur profil `xampp`. Ensuite :
+Eureka sur `8763`, puis Pharmacy et Drug Catalog avec leur profil `xampp`. Ensuite :
 
 ```powershell
 cd Backend\stock-service
@@ -239,49 +239,49 @@ Le service vérifie lui-même chaque jeton (signature, expiration, `iss`), puis 
 Un `ADMIN` a aussi tous les droits d'un `PHARMACIST`, qui ne gère que sa pharmacie (claim `pharmacyId`).
 Les appels protégés répondent `401` sans jeton et `403` si le rôle ne suffit pas.
 
-Détails, comptes de démonstration et tests : [Documentation/10-securite-keycloak-stock.md](../../Documentation/10-securite-keycloak-stock.md).
+Détails, comptes de démonstration et tests : [Documentation/09-securite-keycloak.md](../../Documentation/09-securite-keycloak.md).
 
 ## Conteneurisation (Homework S8)
 
 Le service, sa base, RabbitMQ, les deux Eureka, la Gateway et le front se lancent depuis la racine du dépôt :
 
 ```powershell
-docker compose -f docker-compose.stock.yml up -d --build
+docker compose up -d --build
 ```
 
-Détails, publication sur Docker Hub et scénario de validation : [Documentation/09-dockerisation-stock.md](../../Documentation/09-dockerisation-stock.md).
+Détails, publication sur Docker Hub et scénario de validation : [Documentation/08-dockerisation.md](../../Documentation/08-dockerisation.md).
 
 ## Atelier 1 — Découverte Eureka
 
-Le service utilise la dépendance Eureka Client déjà présente dans le `pom.xml`, s'enregistre sous `stock-service` et récupère le registre. Son port Pharmap reste **8083** (`SERVER_PORT` permet de le modifier). Si `EUREKA_URL` n'est pas défini, il contacte les serveurs `http://localhost:8761/eureka/` et `http://localhost:8762/eureka/`.
+Le service utilise la dépendance Eureka Client déjà présente dans le `pom.xml`, s'enregistre sous `stock-service` et récupère le registre. Son port Pharmap reste **8083** (`SERVER_PORT` permet de le modifier). Si `EUREKA_URL` n'est pas défini, il contacte les serveurs `http://localhost:8763/eureka/` et `http://localhost:8764/eureka/`.
 
 ### Démarrer deux serveurs Eureka en pair
 
-Depuis la racine du dépôt, ouvrir **deux terminaux PowerShell**. Le serveur historique reste disponible seul sur 8761 avec les valeurs par défaut. Pour le mode pair, chaque serveur s'enregistre auprès de l'autre :
+Depuis la racine du dépôt, ouvrir **deux terminaux PowerShell**. Le serveur historique reste disponible seul sur 8763 avec les valeurs par défaut. Pour le mode pair, chaque serveur s'enregistre auprès de l'autre :
 
 ```powershell
-# Terminal 1 : nœud Eureka sur 8761
+# Terminal 1 : nœud Eureka sur 8763
 Set-Location Backend\eureka-server
-$env:SERVER_PORT = '8761'
+$env:SERVER_PORT = '8763'
 $env:EUREKA_REGISTER_WITH_EUREKA = 'false'
 $env:EUREKA_FETCH_REGISTRY = 'false'
-$env:EUREKA_SELF_URL = 'http://localhost:8761/eureka/'
-$env:EUREKA_PEER_URL = 'http://localhost:8762/eureka'
+$env:EUREKA_SELF_URL = 'http://localhost:8763/eureka/'
+$env:EUREKA_PEER_URL = 'http://localhost:8764/eureka'
 .\mvnw.cmd spring-boot:run
 ```
 
 ```powershell
-# Terminal 2 : nœud Eureka sur 8762
+# Terminal 2 : nœud Eureka sur 8764
 Set-Location Backend\eureka-server
-$env:SERVER_PORT = '8762'
+$env:SERVER_PORT = '8764'
 $env:EUREKA_REGISTER_WITH_EUREKA = 'false'
 $env:EUREKA_FETCH_REGISTRY = 'false'
-$env:EUREKA_SELF_URL = 'http://localhost:8762/eureka/'
-$env:EUREKA_PEER_URL = 'http://localhost:8761/eureka'
+$env:EUREKA_SELF_URL = 'http://localhost:8764/eureka/'
+$env:EUREKA_PEER_URL = 'http://localhost:8763/eureka'
 .\mvnw.cmd spring-boot:run
 ```
 
-Les tableaux de bord sont [Eureka 1](http://localhost:8761) et [Eureka 2](http://localhost:8762). Les deux URL de pair sont configurables par variables d'environnement afin que le lancement solo existant continue de fonctionner.
+Les tableaux de bord sont [Eureka 1](http://localhost:8763) et [Eureka 2](http://localhost:8764). Les deux URL de pair sont configurables par variables d'environnement afin que le lancement solo existant continue de fonctionner.
 
 ### Démarrer et dupliquer Stock Service
 
@@ -301,7 +301,7 @@ $env:SERVER_PORT = '8087'
 .\mvnw.cmd spring-boot:run
 ```
 
-Les deux instances gardent le même nom Eureka `STOCK-SERVICE`; l'identifiant inclut le port (`stock-service:8083` et `stock-service:8087`). Le port 8086 est déjà utilisé par `notification-service` dans l'architecture Pharmap. Les deux Eureka doivent afficher `STOCK-SERVICE` avec ses deux instances `UP`. Les autres microservices qui ne ciblent que 8761 sont propagés au second nœud par réplication Eureka.
+Les deux instances gardent le même nom Eureka `STOCK-SERVICE`; l'identifiant inclut le port (`stock-service:8083` et `stock-service:8087`). Le port 8086 est déjà utilisé par `notification-service` dans l'architecture Pharmap. Les deux Eureka doivent afficher `STOCK-SERVICE` avec ses deux instances `UP`. Les autres microservices qui ne ciblent que 8763 sont propagés au second nœud par réplication Eureka.
 
 **Capture pour la remise :** ouvrir les deux tableaux de bord, vérifier `STOCK-SERVICE` et les ports 8083/8087, puis prendre une capture d'écran. Ajouter la capture au README d'équipe et la déposer sur Blackboard. Cliquer sur une instance doit ouvrir son endpoint `/actuator/info`.
 
@@ -325,8 +325,8 @@ Après avoir appelé l'API ou les endpoints de santé/info, `http.server.request
 
 ### Dépannage
 
-- **Serveur Eureka indisponible / pas d'inscription :** vérifier qu'Eureka répond sur 8761/8762, les logs de connexion Eureka et `EUREKA_URL`. Pour un seul serveur local, définir `EUREKA_URL` vers sa seule adresse ou démarrer les deux nœuds.
-- **Un seul serveur Eureka voit les services :** vérifier `EUREKA_PEER_URL` et `EUREKA_SELF_URL` pour chacun des nœuds. L’URL propre doit utiliser son port (`8761` ou `8762`), puis attendre la réplication.
+- **Serveur Eureka indisponible / pas d'inscription :** vérifier qu'Eureka répond sur 8763/8764, les logs de connexion Eureka et `EUREKA_URL`. Pour un seul serveur local, définir `EUREKA_URL` vers sa seule adresse ou démarrer les deux nœuds.
+- **Un seul serveur Eureka voit les services :** vérifier `EUREKA_PEER_URL` et `EUREKA_SELF_URL` pour chacun des nœuds. L’URL propre doit utiliser son port (`8763` ou `8764`), puis attendre la réplication.
 - **Santé 503 juste après le démarrage :** attendre le prochain rafraîchissement du registre Eureka (jusqu’à 30 secondes), puis vérifier que `STOCK-SERVICE` apparaît `UP` sur les deux nœuds. La sonde de santé inclut Eureka et MySQL.
 - **Mauvais port / conflit :** arrêter le processus occupant le port ou lancer l'instance avec `SERVER_PORT` libre. Ne pas utiliser 8086, réservé à `notification-service`.
 - **Endpoint Actuator introuvable :** vérifier le port et ouvrir `/actuator` pour voir la liste des liens exposés; seuls `health`, `info` et `metrics` sont disponibles.
