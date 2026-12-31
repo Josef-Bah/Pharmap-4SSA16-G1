@@ -49,6 +49,43 @@ spring:
               uri: lb://notification-service
               predicates:
                 - Path=/api/alerts/**,/api/notifications/**
+            # Documentation OpenAPI de chaque service, réunie dans /swagger-ui.html
+            - id: pharmacy-service-docs
+              uri: lb://pharmacy-service
+              predicates:
+                - Path=/v3/api-docs/pharmacy-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: drug-catalog-service-docs
+              uri: lb://drug-catalog-service
+              predicates:
+                - Path=/v3/api-docs/drug-catalog-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: stock-service-docs
+              uri: lb://stock-service
+              predicates:
+                - Path=/v3/api-docs/stock-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: prescription-service-docs
+              uri: lb://prescription-service
+              predicates:
+                - Path=/v3/api-docs/prescription-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: reservation-service-docs
+              uri: lb://reservation-service
+              predicates:
+                - Path=/v3/api-docs/reservation-service
+              filters:
+                - SetPath=/v3/api-docs
+            - id: notification-service-docs
+              uri: lb://notification-service
+              predicates:
+                - Path=/v3/api-docs/notification-service
+              filters:
+                - SetPath=/v3/api-docs
 
 eureka:
   client:
@@ -61,6 +98,17 @@ pharmap:
   load-balancing:
     # round-robin ou random (pour pharmacy-service)
     strategy: ${LB_STRATEGY:round-robin}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - { name: pharmacy-service, url: /v3/api-docs/pharmacy-service }
+      - { name: drug-catalog-service, url: /v3/api-docs/drug-catalog-service }
+      - { name: stock-service, url: /v3/api-docs/stock-service }
+      - { name: prescription-service, url: /v3/api-docs/prescription-service }
+      - { name: reservation-service, url: /v3/api-docs/reservation-service }
+      - { name: notification-service, url: /v3/api-docs/notification-service }
 
 management:
   endpoints:

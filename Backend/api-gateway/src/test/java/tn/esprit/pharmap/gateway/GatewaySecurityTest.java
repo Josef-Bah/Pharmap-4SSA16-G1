@@ -52,6 +52,11 @@ class GatewaySecurityTest {
     }
 
     @Test
+    void documentationIsPublic() {
+        assertThat(call(HttpMethod.GET, "/v3/api-docs/swagger-config", null)).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
     void everythingElseNeedsAToken() {
         assertThat(call(HttpMethod.POST, "/api/pharmacies", null)).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(call(HttpMethod.GET, "/api/reservations/me", null)).isEqualTo(HttpStatus.UNAUTHORIZED);
