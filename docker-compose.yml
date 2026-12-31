@@ -21,7 +21,7 @@ x-mysql: &mysql-base
     test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
     interval: 10s
     timeout: 5s
-    retries: 10
+    retries: 40
 
 # ---------- Socle commun des applications Spring Boot ----------
 x-spring: &spring-base
@@ -39,7 +39,7 @@ x-spring-env: &spring-env
 x-healthcheck: &spring-healthcheck
   interval: 10s
   timeout: 5s
-  retries: 12
+  retries: 40
   start_period: 60s
   start_interval: 3s
 
@@ -177,7 +177,7 @@ services:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 10s
-      retries: 12
+      retries: 40
       start_period: 30s
       start_interval: 3s
 
@@ -191,7 +191,7 @@ services:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 10s
       timeout: 10s
-      retries: 12
+      retries: 40
       start_period: 30s
       start_interval: 3s
     restart: unless-stopped
@@ -224,7 +224,7 @@ services:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
       interval: 10s
       timeout: 5s
-      retries: 12
+      retries: 40
       start_period: 90s
       start_interval: 3s
 
