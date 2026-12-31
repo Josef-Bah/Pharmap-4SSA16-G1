@@ -1,0 +1,21 @@
+{
+  "name": "Pharmap",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false }
+  },
+  // Une vingtaine de conteneurs : 4 cœurs et 16 Go
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
+  "postCreateCommand": "bash .devcontainer/demarrer.sh --build",
+  "postStartCommand": "bash .devcontainer/demarrer.sh",
+  "forwardPorts": [4200, 8085, 8763, 8764, 15673],
+  "portsAttributes": {
+    "4200": { "label": "Front Pharmap", "onAutoForward": "notify" },
+    "8085": { "label": "API Gateway et Swagger (/swagger-ui.html)" },
+    "8763": { "label": "Eureka 1" },
+    "8764": { "label": "Eureka 2" },
+    "15673": { "label": "RabbitMQ (guest / guest)" },
+    "3000": { "label": "Grafana" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "silent" }
+}

@@ -50,6 +50,8 @@ x-service-env: &service-env
   DB_USER: ${DB_USER:-pharmap}
   DB_PASSWORD: ${DB_PASSWORD:-pharmap}
   RABBITMQ_HOST: rabbitmq
+  # Adresse des appels « Try it out » de Swagger
+  GATEWAY_URL: ${PUBLIC_GATEWAY_URL:-http://localhost:8085}
   KEYCLOAK_ISSUER_URI: &issuer-uri ${PUBLIC_KEYCLOAK_URL:-http://localhost:8180}/realms/pharmap
   KEYCLOAK_JWK_SET_URI: &jwk-set-uri http://keycloak:8080/realms/pharmap/protocol/openid-connect/certs
 

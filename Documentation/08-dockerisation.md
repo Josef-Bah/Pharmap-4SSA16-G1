@@ -138,28 +138,19 @@ docker compose build eureka-server-1 config-server pharmacy-service-1 notificati
 docker compose push eureka-server-1 config-server pharmacy-service-1 notification-service api-gateway frontend
 ```
 
-## Tester sur KillerCoda
+## Tester sur GitHub Codespaces
 
-Dans *Playgrounds > Ubuntu*, tester d'abord une image seule, comme dans l'énoncé :
+Toute l'application démarre dans une machine GitHub, sans rien installer sur le PC.
 
-```bash
-docker pull manel799/pharmap-eureka-server:1.3.0
-docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.3.0
-```
+1. Sur GitHub, choisir la branche, puis *Code > Codespaces > ... > New with options*, machine **4-core / 16 Go**.
+2. Attendre la fin du terminal de création : `.devcontainer/demarrer.sh` construit les images et démarre les conteneurs. Le premier lancement est le plus long.
+3. Onglet **Ports** : ouvrir 4200 (front) ou 8085 (ajouter `/swagger-ui.html`), 8763 (Eureka), 15673 (RabbitMQ).
+4. Vérifier toute l'application : `docker compose --profile verification run --rm verification`, qui doit finir par « Tout est conforme. »
 
-Puis `pharmacy-service` et tout ce dont il dépend, front compris (environ 4 Go de mémoire) :
+Le script écrit dans `.env` les adresses publiques du Codespace avant le premier démarrage, car Keycloak les mémorise.
+Le navigateur joint Keycloak par le nginx du front (`/realms/pharmap`), donc à la même adresse : les ports restent privés et aucun réglage CORS n'est nécessaire.
 
-```bash
-git clone -b pharmacy-service-manel-ouni https://github.com/Josef-Bah/Pharmap-4SSA16-G1.git && cd Pharmap-4SSA16-G1
-cp .env.example .env
-```
-
-Dans `.env`, mettre `DOCKERHUB_USER=manel799`, puis dans `PUBLIC_FRONT_URL` et `PUBLIC_KEYCLOAK_URL` les adresses que
-KillerCoda donne aux ports 4200 et 8180 (*Traffic / Ports*), sans `/` final. Elles doivent être en place avant le premier démarrage :
-
-```bash
-docker compose pull frontend --include-deps && docker compose up -d --no-build frontend
-```
+Arrêter le Codespace après la démonstration (*Codespaces > ... > Stop codespace*) : il consomme le quota gratuit tant qu'il tourne.
 
 ## Ajouter un autre microservice
 
