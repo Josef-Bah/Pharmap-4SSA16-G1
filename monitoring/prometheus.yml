@@ -1,0 +1,9 @@
+# Lit les mesures des deux instances de stock-service toutes les 5 secondes
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: stock-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["stock-service-1:8083", "stock-service-2:8087"]
