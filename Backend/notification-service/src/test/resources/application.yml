@@ -1,9 +1,25 @@
+server:
+  port: 0
 spring:
   application:
     name: notification-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/pharmap
+          jwk-set-uri: http://localhost:8180/realms/pharmap/protocol/openid-connect/certs
   cloud:
     config:
       enabled: false
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
 eureka:
   client:
     enabled: false
+pharmap:
+  messaging:
+    consumer:
+      enabled: false

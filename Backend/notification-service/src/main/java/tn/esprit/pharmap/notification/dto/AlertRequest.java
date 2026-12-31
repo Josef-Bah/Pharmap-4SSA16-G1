@@ -1,11 +1,12 @@
 package tn.esprit.pharmap.notification.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 public record AlertRequest(
-        @NotBlank String patientId,
         @NotNull Long drugId,
         String city,
+        @Min(0) @Max(500)
         int radiusKm
 ) {}

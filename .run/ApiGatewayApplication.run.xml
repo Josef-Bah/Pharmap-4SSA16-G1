@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="ApiGatewayApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="api-gateway" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="tn.esprit.pharmap.gateway.ApiGatewayApplication" />
+    <envs>
+      <env name="EUREKA_URL" value="http://localhost:8761/eureka" />
+      <env name="KEYCLOAK_ISSUER_URI" value="http://localhost:8180/realms/pharmap" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

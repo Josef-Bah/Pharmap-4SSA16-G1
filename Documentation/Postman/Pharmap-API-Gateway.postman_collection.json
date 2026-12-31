@@ -1,0 +1,192 @@
+{
+  "info": {
+    "_postman_id": "4b39bc5f-e821-4a2a-a29a-1eae920d9210",
+    "name": "Pharmap - API Gateway",
+    "description": "Requetes de verification envoyees au point d'entree unique. Les routes /status sont des controles de joignabilite, pas des tests CRUD. Obtenir un jeton dans le guide Keycloak et renseigner accessToken.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Pharmacy Service",
+      "item": [
+        {
+          "name": "Check pharmacy service through Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/pharmacies/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway routes to pharmacy-service', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().service).to.eql('pharmacy-service');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Drug Catalog Service",
+      "item": [
+        {
+          "name": "Resolve drug-catalog instance through Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/drugs/instance"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway routes to drug-catalog-service', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().service).to.eql('drug-catalog-service');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Stock Service",
+      "item": [
+        {
+          "name": "Check stock service through Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/stocks/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway routes to stock-service', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().service).to.eql('stock-service');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Prescription Service",
+      "item": [
+        {
+          "name": "Check prescription service through Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/prescriptions/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway routes to prescription-service', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().service).to.eql('prescription-service');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reservation Service",
+      "item": [
+        {
+          "name": "Check reservation service through Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reservations/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway routes to reservation-service', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().service).to.eql('reservation-service');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notification Service",
+      "item": [
+        {
+          "name": "Check notification service through Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/notifications/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway routes to notification-service', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().service).to.eql('notification-service');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

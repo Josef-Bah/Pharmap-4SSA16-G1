@@ -6,6 +6,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.pharmap.notification.dto.NotificationRequest;
 import tn.esprit.pharmap.notification.entity.Notification;
@@ -22,11 +24,11 @@ public class NotificationController {
     private final NotificationService notificationService;
 
     @GetMapping("/me")
-    @Operation(summary = "Get notifications for a user")
+    @Operation(summary = "Get notifications for the authenticated user")
     public ResponseEntity<List<Notification>> getMyNotifications(
-            @RequestParam String userId,
+            @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false, defaultValue = "false") boolean unread) {
-        return ResponseEntity.ok(notificationService.findByUser(userId, unread));
+        return ResponseEntity.ok(notificationService.findByUser(jwt.getSubject(), unread));
     }
 
     @PostMapping
@@ -38,7 +40,9 @@ public class NotificationController {
 
     @PatchMapping("/{id}/read")
     @Operation(summary = "Mark a notification as read")
-    public ResponseEntity<Notification> markRead(@PathVariable String id) {
-        return ResponseEntity.ok(notificationService.markAsRead(id));
+    public ResponseEntity<Notification> markRead(
+            @PathVariable String id,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(notificationService.markAsRead(id, jwt.getSubject()));
     }
 }

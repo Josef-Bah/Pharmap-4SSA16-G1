@@ -28,7 +28,7 @@ Version Mermaid éditable : [`Diagrams/architecture.md`](Diagrams/architecture.m
 
 ## Sécurité (séance 8)
 
-- Un realm `pharmap` avec trois rôles : `PATIENT`, `PHARMACIST`, `ADMIN`.
+- Un realm `pharmap` avec trois rôles : `USER`, `PHARMACIST`, `ADMIN`.
 - Le pharmacien est rattaché à sa pharmacie par un *claim* du jeton (`pharmacyId`).
 - Les services sont des *resource servers* qui valident le JWT ; les endpoints « internes » (hold, release, covers) ne sont accessibles que depuis le réseau des services.
 

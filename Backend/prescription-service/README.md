@@ -23,10 +23,10 @@
 
 | Méthode | URI | Statuts | Description | Accès |
 |---|---|---|---|---|
-| POST | `/api/prescriptions` | 201, 400, 404 | Déposer une ordonnance | PATIENT |
-| GET | `/api/prescriptions/me` | 200 | Mes ordonnances | PATIENT |
+| POST | `/api/prescriptions` | 201, 400, 404 | Déposer une ordonnance | USER |
+| GET | `/api/prescriptions/me` | 200 | Mes ordonnances | USER |
 | GET | `/api/prescriptions/pharmacy/{pharmacyId}?status=` | 200 | Ordonnances reçues par une pharmacie | PHARMACIST |
-| GET | `/api/prescriptions/{id}` | 200, 403, 404 | Détail d'une ordonnance | PATIENT, PHARMACIST |
+| GET | `/api/prescriptions/{id}` | 200, 403, 404 | Détail d'une ordonnance | USER, PHARMACIST |
 | PATCH | `/api/prescriptions/{id}/validate` | 200, 404, 409 | Valider (409 si pas en attente) | PHARMACIST |
 | PATCH | `/api/prescriptions/{id}/reject` | 200, 404, 409 | Rejeter avec un motif | PHARMACIST |
 | GET | `/api/prescriptions/{id}/covers?drugId=` | 200, 404 | L'ordonnance couvre-t-elle ce médicament ? | interne (Reservation) |

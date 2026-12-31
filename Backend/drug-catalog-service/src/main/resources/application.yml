@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: drug-catalog-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
   config:
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
   datasource:
@@ -20,6 +26,18 @@ spring:
     port: 5672
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+
+pharmap:
+  security:
+    outbox-token-encryption-key: ${PHARMAP_TOKEN_ENCRYPTION_KEY:}
+  messaging:
+    outbox:
+      enabled: true
+      poll-interval: 1000
 
 # ─── Eureka Client (Atelier 1 & 2) ──────────────────────────────────────────
 eureka:

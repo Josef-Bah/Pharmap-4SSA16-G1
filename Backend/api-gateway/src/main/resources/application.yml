@@ -4,50 +4,138 @@ server:
 spring:
   application:
     name: api-gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
   config:
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
   cloud:
     gateway:
-      server:
-        webflux:
-          globalcors:
-            cors-configurations:
-              '[/**]':
-                allowedOrigins: "http://localhost:4200"
-                allowedMethods: "*"
-                allowedHeaders: "*"
-          routes:
-            - id: pharmacy-service
-              uri: lb://pharmacy-service
-              predicates:
-                - Path=/api/pharmacies/**
-            - id: drug-catalog-service
-              uri: lb://drug-catalog-service
-              predicates:
-                - Path=/api/drugs/**,/api/categories/**
-            - id: stock-service
-              uri: lb://stock-service
-              predicates:
-                - Path=/api/stocks/**
-            - id: prescription-service
-              uri: lb://prescription-service
-              predicates:
-                - Path=/api/prescriptions/**
-            - id: reservation-service
-              uri: lb://reservation-service
-              predicates:
-                - Path=/api/reservations/**
-            - id: notification-service
-              uri: lb://notification-service
-              predicates:
-                - Path=/api/alerts/**,/api/notifications/**
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "http://localhost:4200"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+      routes:
+        - id: pharmacy-service
+          uri: lb://pharmacy-service
+          predicates:
+            - Path=/api/pharmacies/**
+        - id: drug-catalog-service
+          uri: lb://drug-catalog-service
+          predicates:
+            - Path=/api/drugs/**,/api/categories/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: drugCatalogCircuitBreaker
+                fallbackUri: forward:/fallback/drug-catalog
+        - id: stock-service
+          uri: lb://stock-service
+          predicates:
+            - Path=/api/stocks/**
+        - id: prescription-service
+          uri: lb://prescription-service
+          predicates:
+            - Path=/api/prescriptions/**
+        - id: reservation-service
+          uri: lb://reservation-service
+          predicates:
+            - Path=/api/reservations/**
+        - id: notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/alerts/**,/api/notifications/**
+        - id: pharmacy-openapi
+          uri: lb://pharmacy-service
+          predicates:
+            - Path=/pharmacy/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: drug-catalog-openapi
+          uri: lb://drug-catalog-service
+          predicates:
+            - Path=/drug-catalog/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: stock-openapi
+          uri: lb://stock-service
+          predicates:
+            - Path=/stock/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: prescription-openapi
+          uri: lb://prescription-service
+          predicates:
+            - Path=/prescription/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: reservation-openapi
+          uri: lb://reservation-service
+          predicates:
+            - Path=/reservation/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: notification-openapi
+          uri: lb://notification-service
+          predicates:
+            - Path=/notification/v3/api-docs
+          filters:
+            - StripPrefix=1
 
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka,http://localhost:8762/eureka}
+    register-with-eureka: true
+    fetch-registry: true
   instance:
     prefer-ip-address: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls-primary-name: Drug Catalog
+    urls:
+      - name: Pharmacy
+        url: /pharmacy/v3/api-docs
+      - name: Drug Catalog
+        url: /drug-catalog/v3/api-docs
+      - name: Stock
+        url: /stock/v3/api-docs
+      - name: Prescription
+        url: /prescription/v3/api-docs
+      - name: Reservation
+        url: /reservation/v3/api-docs
+      - name: Notification
+        url: /notification/v3/api-docs
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      drugCatalogCircuitBreaker:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 4
+        minimum-number-of-calls: 4
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+  timelimiter:
+    instances:
+      drugCatalogCircuitBreaker:
+        timeout-duration: 10s
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.cloud.loadbalancer: DEBUG
+    io.github.resilience4j.circuitbreaker: DEBUG
+    reactor.netty.http.client: DEBUG
 
 management:
   endpoints:

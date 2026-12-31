@@ -2,20 +2,20 @@ package tn.esprit.pharmap.drugcatalog.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.pharmap.drugcatalog.dto.DrugRequest;
 import tn.esprit.pharmap.drugcatalog.dto.DrugResponse;
+import tn.esprit.pharmap.drugcatalog.entity.DrugStatus;
 import tn.esprit.pharmap.drugcatalog.entity.Category;
 import tn.esprit.pharmap.drugcatalog.entity.Drug;
-import tn.esprit.pharmap.drugcatalog.entity.DrugStatus;
 import tn.esprit.pharmap.drugcatalog.entity.Equivalence;
+import tn.esprit.pharmap.drugcatalog.event.DrugEventOutbox;
+import tn.esprit.pharmap.drugcatalog.event.PharmapEvent;
 import tn.esprit.pharmap.drugcatalog.repository.CategoryRepository;
 import tn.esprit.pharmap.drugcatalog.repository.DrugRepository;
 import tn.esprit.pharmap.drugcatalog.repository.EquivalenceRepository;
 
-import java.time.Instant;
 import java.util.*;
 
 @Service
@@ -26,7 +26,7 @@ public class DrugService {
     private final DrugRepository drugRepository;
     private final CategoryRepository categoryRepository;
     private final EquivalenceRepository equivalenceRepository;
-    private final Optional<RabbitTemplate> rabbitTemplate;
+    private final DrugEventOutbox drugEventOutbox;
 
     @Transactional(readOnly = true)
     public List<DrugResponse> search(String search, Long categoryId) {
@@ -98,12 +98,14 @@ public class DrugService {
 
         Drug saved = drugRepository.save(drug);
         log.info("Created drug: {} (id: {})", saved.getBrandName(), saved.getId());
+        enqueueEvent("drug.created", saved, null);
         return toResponse(saved);
     }
 
     @Transactional
     public DrugResponse update(Long id, DrugRequest req) {
         Drug drug = findEntityById(id);
+        var previousPrice = drug.getPrice();
 
         Category category = null;
         if (req.categoryId() != null) {
@@ -122,18 +124,23 @@ public class DrugService {
 
         Drug updated = drugRepository.save(drug);
         log.info("Updated drug id={}: {}", id, updated.getBrandName());
+        if (previousPrice.compareTo(updated.getPrice()) != 0) {
+            enqueueEvent("drug.price.changed", updated, previousPrice);
+        }
         return toResponse(updated);
     }
 
     @Transactional
     public DrugResponse withdraw(Long id) {
         Drug drug = findEntityById(id);
+        boolean wasAvailable = drug.getStatus() != DrugStatus.WITHDRAWN;
         drug.withdraw();
         Drug saved = drugRepository.save(drug);
         log.info("Drug id={} has been WITHDRAWN from market", id);
 
-        // Asynchronous event: drug.withdrawn (Slide 13)
-        publishDrugWithdrawnEvent(saved);
+        if (wasAvailable) {
+            enqueueEvent("drug.withdrawn", saved, null);
+        }
 
         return toResponse(saved);
     }
@@ -151,8 +158,8 @@ public class DrugService {
             throw new IllegalArgumentException("A drug cannot be equivalent to itself");
         }
         // Verify both exist
-        findEntityById(drugId);
-        findEntityById(equivalentDrugId);
+        Drug drug = findEntityById(drugId);
+        Drug equivalentDrug = findEntityById(equivalentDrugId);
 
         boolean exists = equivalenceRepository.existsByDrugIdAndEquivalentDrugId(drugId, equivalentDrugId)
                 || equivalenceRepository.existsByDrugIdAndEquivalentDrugId(equivalentDrugId, drugId);
@@ -167,23 +174,29 @@ public class DrugService {
                 .build();
         equivalenceRepository.save(eq);
         log.info("Created equivalence between drug {} and {}", drugId, equivalentDrugId);
+        PharmapEvent event = drugEventOutbox.newEvent(
+                "drug.equivalence.declared",
+                drug.getId(),
+                drug.getBrandName(),
+                drug.getDci(),
+                null,
+                null,
+                equivalentDrug.getId(),
+                equivalentDrug.getBrandName());
+        drugEventOutbox.enqueue("drug.equivalence.declared", event);
     }
 
-    private void publishDrugWithdrawnEvent(Drug drug) {
-        try {
-            if (rabbitTemplate.isPresent()) {
-                Map<String, Object> event = Map.of(
-                        "type", "drug.withdrawn",
-                        "drugId", drug.getId(),
-                        "brandName", drug.getBrandName(),
-                        "occurredAt", Instant.now().toString()
-                );
-                rabbitTemplate.get().convertAndSend("pharmap.events", "drug.withdrawn", event);
-                log.info("Published drug.withdrawn event to RabbitMQ for drug id: {}", drug.getId());
-            }
-        } catch (Exception ex) {
-            log.warn("Could not publish RabbitMQ event (broker might be offline in dev): {}", ex.getMessage());
-        }
+    private void enqueueEvent(String eventType, Drug drug, java.math.BigDecimal previousPrice) {
+        PharmapEvent event = drugEventOutbox.newEvent(
+                eventType,
+                drug.getId(),
+                drug.getBrandName(),
+                drug.getDci(),
+                previousPrice,
+                drug.getPrice(),
+                null,
+                null);
+        drugEventOutbox.enqueue(eventType, event);
     }
 
     private DrugResponse toResponse(Drug drug) {

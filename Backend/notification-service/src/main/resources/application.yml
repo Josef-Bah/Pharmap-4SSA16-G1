@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: notification-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
   data:
     mongodb:
       uri: ${MONGO_URI:mongodb://localhost:27017/pharmap_notification}
@@ -12,6 +18,21 @@ spring:
     port: 5672
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        prefetch: 20
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000ms
+          multiplier: 2
+          max-interval: 10000ms
+
+pharmap:
+  messaging:
+    consumer:
+      enabled: true
 
 # ─── Eureka Client (Atelier 1 & 2) ──────────────────────────────────────────
 eureka:

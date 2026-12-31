@@ -6,12 +6,19 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.pharmap.drugcatalog.dto.DrugRequest;
 import tn.esprit.pharmap.drugcatalog.dto.DrugResponse;
 import tn.esprit.pharmap.drugcatalog.dto.EquivalenceRequest;
+import tn.esprit.pharmap.drugcatalog.dto.AvailableAtPharmacyResponse;
+import tn.esprit.pharmap.drugcatalog.dto.DrugInventoryResponse;
+import tn.esprit.pharmap.drugcatalog.dto.ReplenishmentCandidateResponse;
+import tn.esprit.pharmap.drugcatalog.service.DrugDiscoveryService;
 import tn.esprit.pharmap.drugcatalog.service.DrugService;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.util.List;
 
 /**
@@ -20,10 +27,12 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/drugs")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Drug Catalog", description = "Endpoints for drugs, generic equivalents, and market withdrawal")
 public class DrugController {
 
     private final DrugService drugService;
+    private final DrugDiscoveryService drugDiscoveryService;
 
     @GetMapping
     @Operation(summary = "List or search drugs by keyword and/or category")
@@ -31,6 +40,14 @@ public class DrugController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Long category) {
         return ResponseEntity.ok(drugService.search(search, category));
+    }
+
+    @GetMapping("/replenishment-candidates")
+    @Operation(summary = "Find available catalog drugs whose combined pharmacy stock is below a threshold")
+    public ResponseEntity<List<ReplenishmentCandidateResponse>> getReplenishmentCandidates(
+            @RequestParam(defaultValue = "5") @Min(0) @Max(10000) int threshold,
+            @RequestParam(required = false) Long category) {
+        return ResponseEntity.ok(drugDiscoveryService.findReplenishmentCandidates(threshold, category));
     }
 
     @GetMapping("/{id}")
@@ -43,6 +60,28 @@ public class DrugController {
     @Operation(summary = "Get generic equivalents for a given drug")
     public ResponseEntity<List<DrugResponse>> getEquivalents(@PathVariable Long id) {
         return ResponseEntity.ok(drugService.findEquivalents(id));
+    }
+
+    @GetMapping("/{id}/inventory")
+    @Operation(summary = "Get a catalog drug with its live quantities across pharmacies")
+    public ResponseEntity<DrugInventoryResponse> getInventory(@PathVariable Long id) {
+        return ResponseEntity.ok(drugDiscoveryService.getInventory(id));
+    }
+
+    @GetMapping("/{id}/pharmacies")
+    @Operation(summary = "Find active pharmacies that currently stock a catalog drug")
+    public ResponseEntity<List<AvailableAtPharmacyResponse>> getAvailablePharmacies(
+            @PathVariable Long id,
+            @RequestParam(required = false) String city) {
+        return ResponseEntity.ok(drugDiscoveryService.findAvailablePharmacies(id, city));
+    }
+
+    @GetMapping("/{id}/equivalents/availability")
+    @Operation(summary = "Find in-stock generic equivalents and their pharmacies")
+    public ResponseEntity<List<AvailableAtPharmacyResponse>> getAvailableEquivalents(
+            @PathVariable Long id,
+            @RequestParam(required = false) String city) {
+        return ResponseEntity.ok(drugDiscoveryService.findAvailableEquivalents(id, city));
     }
 
     @PostMapping

@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="ReservationServiceApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="reservation-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="tn.esprit.pharmap.reservation.ReservationServiceApplication" />
+    <envs>
+      <env name="SERVER_PORT" value="8085" />
+      <env name="EUREKA_URL" value="http://localhost:8761/eureka" />
+      <env name="KEYCLOAK_ISSUER_URI" value="http://localhost:8180/realms/pharmap" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

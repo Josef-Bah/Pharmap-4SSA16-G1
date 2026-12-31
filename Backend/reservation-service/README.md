@@ -22,12 +22,12 @@
 
 | Méthode | URI | Statuts | Description | Accès |
 |---|---|---|---|---|
-| POST | `/api/reservations` | 201, 400, 403, 409, 503 | Créer une réservation | PATIENT |
-| GET | `/api/reservations/me` | 200 | Mes réservations | PATIENT |
+| POST | `/api/reservations` | 201, 400, 403, 409, 503 | Créer une réservation | USER |
+| GET | `/api/reservations/me` | 200 | Mes réservations | USER |
 | GET | `/api/reservations/pharmacy/{pharmacyId}?status=` | 200 | Réservations d'une pharmacie | PHARMACIST |
 | PATCH | `/api/reservations/{id}/accept` | 200, 404, 409 | Accepter une réservation | PHARMACIST |
 | PATCH | `/api/reservations/{id}/pickup` | 200, 404, 409 | Confirmer le retrait | PHARMACIST |
-| PATCH | `/api/reservations/{id}/cancel` | 200, 404, 409 | Annuler | PATIENT, PHARMACIST |
+| PATCH | `/api/reservations/{id}/cancel` | 200, 404, 409 | Annuler | USER, PHARMACIST |
 
 ## Interactions
 - **Appelle (OpenFeign)** : `drug-catalog-service` (savoir si le médicament exige une ordonnance) ; `prescription-service` (vérifier qu'une ordonnance validée couvre le médicament) ; `stock-service` (bloquer la quantité (hold)) ; `pharmacy-service` (vérifier la pharmacie)

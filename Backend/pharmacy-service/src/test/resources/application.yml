@@ -1,7 +1,15 @@
 # Configuration de test : aucune infrastructure externe requise (H2 en mémoire)
+server:
+  port: 0
 spring:
   application:
     name: pharmacy-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/pharmap
+          jwk-set-uri: http://localhost:8180/realms/pharmap/protocol/openid-connect/certs
   cloud:
     config:
       enabled: false

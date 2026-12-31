@@ -10,7 +10,7 @@ En Tunisie, les **pénuries de médicaments** sont fréquentes. Un patient qui c
 
 | Acteur | Rôle Keycloak | Besoin principal |
 |---|---|---|
-| Patient | `PATIENT` | Trouver et réserver rapidement un médicament près de lui |
+| Patient | `USER` | Trouver et réserver rapidement un médicament près de lui |
 | Pharmacien | `PHARMACIST` | Publier son stock, traiter réservations et ordonnances |
 | Administrateur | `ADMIN` | Tenir le catalogue des médicaments et la liste des pharmacies |
 

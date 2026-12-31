@@ -2,13 +2,14 @@ package tn.esprit.pharmap.notification.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.pharmap.notification.dto.NotificationRequest;
 import tn.esprit.pharmap.notification.entity.Notification;
 import tn.esprit.pharmap.notification.repository.NotificationRepository;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 
 @Service
 @RequiredArgsConstructor
@@ -37,9 +38,12 @@ public class NotificationService {
         return saved;
     }
 
-    public Notification markAsRead(String id) {
+    public Notification markAsRead(String id, String userId) {
         Notification notification = notificationRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Notification not found with id: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found"));
+        if (!notification.getUserId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found");
+        }
         notification.markRead();
         Notification saved = notificationRepository.save(notification);
         log.info("Notification marked as read: {}", id);

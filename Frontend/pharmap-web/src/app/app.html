@@ -1,7 +1,79 @@
-<main class="home">
-  <h1>Pharmap</h1>
-  <p>Trouvez et réservez vos médicaments dans les pharmacies proches de vous.</p>
-  <p class="todo">Front-end en construction : l'interface sera développée à partir de la séance 5.</p>
-</main>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Pharmap accueil"><span class="brand-mark">+</span> Pharmap</a>
+  <span class="top-note">Votre santé, près de chez vous</span>
+  @if (accessToken()) {
+    <button class="button button-quiet" type="button" (click)="logout()">Déconnexion</button>
+  }
+</header>
 
-<router-outlet />
+<main class="page-shell">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">RÉSEAU PHARMACEUTIQUE</p>
+      <h1>Les bons soins,<br /><em>au bon endroit.</em></h1>
+      <p class="hero-copy">Consultez le catalogue et trouvez les pharmacies de votre réseau Pharmap.</p>
+    </div>
+    <div class="hero-orbit" aria-hidden="true"><span>Rx</span><i></i><b></b></div>
+  </section>
+
+  @if (!accessToken()) {
+    <section class="login-card">
+      <div class="card-heading">
+        <div class="icon-tile">↗</div>
+        <div><p class="eyebrow">ESPACE SÉCURISÉ</p><h2>Connectez-vous</h2></div>
+      </div>
+      <p class="muted">Authentification gérée par Keycloak. Utilisez un compte de démonstration du realm Pharmap.</p>
+      <form (ngSubmit)="login()">
+        <label for="username">Nom d’utilisateur</label>
+        <input id="username" name="username" autocomplete="username" [ngModel]="username()" (ngModelChange)="username.set($event)" required />
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" [ngModel]="password()" (ngModelChange)="password.set($event)" required />
+        <button class="button button-primary" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Connexion…' : 'Accéder à Pharmap' }} <span aria-hidden="true">→</span>
+        </button>
+      </form>
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      <p class="login-footnote">Vos identifiants sont vérifiés par Keycloak. L’API Pharmap est appelée via la Gateway.</p>
+    </section>
+  } @else {
+    <section class="welcome-row">
+      <div><p class="eyebrow">VOTRE ESPACE</p><h2>Bienvenue, {{ username() }}</h2></div>
+      <span class="secure-pill"><i></i> Session sécurisée</span>
+    </section>
+    @if (error()) { <p class="error banner" role="alert">{{ error() }}</p> }
+    @if (loading()) { <p class="muted">Chargement des données Pharmap…</p> }
+    <section class="dashboard-grid">
+      <article class="data-card catalog-card">
+        <div class="section-heading"><div><p class="eyebrow">MÉDICAMENTS</p><h3>Catalogue</h3></div><span class="count">{{ drugs().length }}</span></div>
+        @if (drugs().length === 0 && !loading()) { <p class="empty">Aucun médicament dans le catalogue pour le moment.</p> }
+        <div class="list">
+          @for (drug of drugs(); track drug.id) {
+            <div class="list-row"><div class="row-icon">✳</div><div class="row-main"><strong>{{ drug.brandName }}</strong><span>{{ drug.dci }} · {{ drug.dosage }} {{ drug.form }}</span></div><span class="price">{{ drug.price | currency:'TND':'symbol':'1.2-2' }}</span></div>
+          }
+        </div>
+      </article>
+
+      <article class="data-card pharmacy-card">
+        <div class="section-heading"><div><p class="eyebrow">À PROXIMITÉ</p><h3>Pharmacies</h3></div><span class="count">{{ pharmacies().length }}</span></div>
+        @if (pharmacies().length === 0 && !loading()) { <p class="empty">Aucune pharmacie active pour le moment.</p> }
+        <div class="list">
+          @for (pharmacy of pharmacies(); track pharmacy.id) {
+            <div class="list-row"><div class="row-icon location">⌖</div><div class="row-main"><strong>{{ pharmacy.name }}</strong><span>{{ pharmacy.address }}, {{ pharmacy.city }}</span></div><span class="status-dot" title="Active"></span></div>
+          }
+        </div>
+      </article>
+
+      <article class="data-card notification-card">
+        <div class="section-heading"><div><p class="eyebrow">POUR VOUS</p><h3>Notifications</h3></div><span class="count">{{ notifications().length }}</span></div>
+        @if (notifications().length === 0 && !loading()) { <p class="empty">Vous êtes à jour. Les alertes apparaîtront ici.</p> }
+        <div class="list">
+          @for (notification of notifications(); track notification.id) {
+            <div class="list-row"><div class="row-icon bell">♧</div><div class="row-main"><strong>{{ notification.title }}</strong><span>{{ notification.message }}</span></div></div>
+          }
+        </div>
+      </article>
+    </section>
+  }
+
+  <footer><span>PHARMAP · LE RÉSEAU QUI PREND SOIN DE VOUS</span><span>Catalogue · Pharmacies · Notifications</span></footer>
+</main>

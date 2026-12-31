@@ -1,1 +1,4 @@
-/* You can add global styles to this file, and also import other style files */
+* { box-sizing: border-box; }
+html, body { min-height: 100%; margin: 0; }
+body { color: #30463a; background: #fbfcf9; font-family: Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; }

@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: stock-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/pharmap}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/pharmap/protocol/openid-connect/certs}
   config:
     # Le Config Server est optionnel au démarrage (le service démarre même s'il est absent)
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"

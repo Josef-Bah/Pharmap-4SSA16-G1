@@ -83,7 +83,7 @@ Expose les métriques du runtime (JVM, mémoire, requêtes HTTP, etc.) :
 
 ## 6. Swagger UI & Contrat d'API (Drug Catalog Service)
 
-Documentation OpenAPI et Swagger UI accessible sur `http://localhost:8082/swagger-ui.html` :
+Documentation OpenAPI et Swagger UI centralise accessibles via le Gateway sur `http://localhost:8080/swagger-ui.html`. Le portail permet de selectionner les documentations des six microservices :
 ![Swagger UI](Documentation/Screenshots/swagger-ui.png)
 
 ### Endpoints CRUD implémentés (MS2 - Slides 12 & 13)
@@ -97,6 +97,22 @@ Documentation OpenAPI et Swagger UI accessible sur `http://localhost:8082/swagge
 - `POST /api/drugs/{id}/equivalents` : association générique bidirectionnelle
 - `GET /api/categories` : liste des catégories thérapeutiques (ATC)
 - `POST /api/categories` : création d'une catégorie
+
+## 6.1 Atelier API Gateway
+
+Le Gateway (`http://localhost:8080`) est le point d'entrée unique des API et agrege les documentations des six microservices dans [Swagger UI](http://localhost:8080/swagger-ui.html). Voir [Documentation/08-api-gateway.md](Documentation/08-api-gateway.md) pour le lancement, les tests Eureka/Postman, les strategies Random/Priority et le circuit breaker. La collection Postman est disponible dans [Documentation/Postman/Pharmap-API-Gateway.postman_collection.json](Documentation/Postman/Pharmap-API-Gateway.postman_collection.json).
+
+## 6.2 Atelier RabbitMQ — workflows métier MS2 et service commun
+
+Le `drug-catalog-service` expose des recherches d'inventaire/réapprovisionnement et de génériques en stock via Stock et Pharmacy. Le `notification-service` valide et évalue les alertes en consultant ces microservices, et consomme les événements du catalogue via RabbitMQ. Démarrage des dépendances, exemples Postman et scénarios de notification : [Documentation/09-rabbitmq-workflows.md](Documentation/09-rabbitmq-workflows.md). Les endpoints réellement ajoutés sont listés dans [Documentation/05-api-rest.md](Documentation/05-api-rest.md).
+
+## 6.3 Atelier Keycloak — sécurisation JWT
+
+Le realm `pharmap` est importé automatiquement par Docker Compose. Le Gateway et les six microservices valident les JWT, convertissent les rôles realm en authorities Spring et propagent l'identité dans les appels Feign et les événements RabbitMQ. Les comptes de démonstration, la clé d'encryption à définir dans IntelliJ, l'ordre de démarrage et les scénarios Postman `401`/`403`/autorisés sont détaillés dans [Documentation/10-keycloak-security.md](Documentation/10-keycloak-security.md).
+
+## 6.4 D?ploiement Docker Compose
+
+Les images Docker des applications, le frontend Angular, les volumes persistants, les deux instances Eureka et le sc?nario de load balancing sont d?crits dans [Documentation/11-docker-deployment.md](Documentation/11-docker-deployment.md). Le navigateur ouvre `http://localhost:4200`; le frontend relaie les API m?tier exclusivement au Gateway.
 
 ---
 
@@ -137,8 +153,8 @@ SERVER_PORT=8092 ./mvnw spring-boot:run
 |---|---|---|
 | S4 | Validation de la conception | ✅ Validé |
 | **S5** | **Eureka (HA) + CRUD + Actuator** | **✅ Fonctionnel & Validé** |
-| S6 | Communication synchrone (OpenFeign + Resilience4j) | À venir |
-| S7 | Communication asynchrone (RabbitMQ) | À venir |
-| S8 | Sécurité Keycloak (JWT) | À venir |
-| S9 | Dockerisation | À venir |
+| S6 | Communication synchrone (OpenFeign + Resilience4j) | ✅ Implémentée pour les workflows documentés |
+| S7 | Communication asynchrone (RabbitMQ) | ✅ Outbox, événements catalogue et consommateur Notification implémentés |
+| S8 | Sécurité Keycloak (JWT) | ✅ Realm, resource servers, rôles et propagation de token implémentés |
+| S9 | Dockerisation | Images multi-stage, Compose complet et frontend Gateway pr?par?s; validation du d?marrage ? terminer |
 | S10 | Soutenance finale | À venir |

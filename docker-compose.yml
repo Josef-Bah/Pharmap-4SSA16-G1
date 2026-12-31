@@ -1,10 +1,3 @@
-# Pharmap - infrastructure locale (bases de données, broker, Keycloak)
-# Chaque membre lance UNIQUEMENT ce dont il a besoin, par exemple :
-#   docker compose up -d mysql-pharmacy rabbitmq
-# Tout lancer :  docker compose up -d
-# Les microservices Spring Boot eux-mêmes tournent depuis l'IDE (ils seront
-# dockerisés en séance 9 : voir la section "apps" en bas du fichier).
-
 name: pharmap
 
 x-mysql: &mysql-base
@@ -15,87 +8,339 @@ x-mysql: &mysql-base
     MYSQL_USER: ${DB_USER:-pharmap}
     MYSQL_PASSWORD: ${DB_PASSWORD:-pharmap}
   healthcheck:
-    test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+    test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$${MYSQL_ROOT_PASSWORD}"]
     interval: 10s
     timeout: 5s
-    retries: 10
+    retries: 15
+    start_period: 30s
+  networks: [pharmap-net]
+
+x-spring-env: &spring-env
+  CONFIG_SERVER_URL: http://config-server:8888
+  EUREKA_URL: http://eureka-1:8761/eureka,http://eureka-2:8762/eureka
+  KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/pharmap
+  KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/pharmap/protocol/openid-connect/certs
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USER: ${RABBITMQ_USER:-pharmap}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-pharmap}
+  JAVA_TOOL_OPTIONS: -XX:InitialRAMPercentage=10 -XX:MaxRAMPercentage=65
+
+x-platform-deps: &platform-deps
+  config-server: { condition: service_healthy }
+  eureka-1: { condition: service_healthy }
+  eureka-2: { condition: service_healthy }
+  keycloak: { condition: service_healthy }
+  rabbitmq: { condition: service_healthy }
+
+x-app-healthcheck: &app-healthcheck
+  test: ["CMD-SHELL", "wget -q --spider http://localhost:$${SERVER_PORT}/actuator/health"]
+  interval: 15s
+  timeout: 5s
+  retries: 12
+  start_period: 45s
 
 services:
-  # ---------- Une base MySQL PAR microservice (aucune base partagée) ----------
   mysql-pharmacy:
     <<: *mysql-base
-    container_name: pharmap-mysql-pharmacy
     environment:
       <<: *mysql-env
       MYSQL_DATABASE: pharmap_pharmacy
     ports: ["3307:3306"]
-    volumes: ["mysql-pharmacy-data:/var/lib/mysql"]
+    volumes: [mysql-pharmacy-data:/var/lib/mysql]
 
   mysql-drugcatalog:
     <<: *mysql-base
-    container_name: pharmap-mysql-drugcatalog
     environment:
       <<: *mysql-env
       MYSQL_DATABASE: pharmap_drugcatalog
     ports: ["3308:3306"]
-    volumes: ["mysql-drugcatalog-data:/var/lib/mysql"]
+    volumes: [mysql-drugcatalog-data:/var/lib/mysql]
 
   mysql-stock:
     <<: *mysql-base
-    container_name: pharmap-mysql-stock
     environment:
       <<: *mysql-env
       MYSQL_DATABASE: pharmap_stock
     ports: ["3309:3306"]
-    volumes: ["mysql-stock-data:/var/lib/mysql"]
+    volumes: [mysql-stock-data:/var/lib/mysql]
 
   mysql-prescription:
     <<: *mysql-base
-    container_name: pharmap-mysql-prescription
     environment:
       <<: *mysql-env
       MYSQL_DATABASE: pharmap_prescription
     ports: ["3310:3306"]
-    volumes: ["mysql-prescription-data:/var/lib/mysql"]
+    volumes: [mysql-prescription-data:/var/lib/mysql]
 
   mysql-reservation:
     <<: *mysql-base
-    container_name: pharmap-mysql-reservation
     environment:
       <<: *mysql-env
       MYSQL_DATABASE: pharmap_reservation
     ports: ["3311:3306"]
-    volumes: ["mysql-reservation-data:/var/lib/mysql"]
+    volumes: [mysql-reservation-data:/var/lib/mysql]
 
-  # ---------- Base du microservice commun (technologie avancée) ----------
   mongodb:
     image: mongo:7
-    container_name: pharmap-mongodb
     restart: unless-stopped
     ports: ["27017:27017"]
-    volumes: ["mongodb-data:/data/db"]
+    volumes: [mongodb-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [pharmap-net]
 
-  # ---------- Messagerie asynchrone ----------
   rabbitmq:
     image: rabbitmq:3.13-management
-    container_name: pharmap-rabbitmq
     restart: unless-stopped
-    ports:
-      - "5672:5672"     # AMQP
-      - "15672:15672"   # console web (guest / guest)
-    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-pharmap}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-pharmap}
+    ports: ["5672:5672", "15672:15672"]
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks: [pharmap-net]
 
-  # ---------- Sécurité (utilisée à partir de la séance 8) ----------
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    container_name: pharmap-keycloak
     restart: unless-stopped
-    command: ["start-dev"]
+    command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
-    ports: ["8180:8080"]
-    volumes: ["keycloak-data:/opt/keycloak/data"]
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8180"
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+    ports: ["8180:8180"]
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/pharmap-realm.json:ro
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 &&
+          read -r response <&3 &&
+          [[ "$$response" == *'200 OK'* ]]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 45s
+    networks: [pharmap-net]
+
+  eureka-1:
+    build: ./Backend/eureka-server
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-eureka:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports: ["8761:8761"]
+    environment:
+      EUREKA_INSTANCE_HOSTNAME: eureka-1
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-2:8762/eureka/
+      JAVA_TOOL_OPTIONS: -XX:InitialRAMPercentage=10 -XX:MaxRAMPercentage=65
+    volumes: [eureka-1-data:/opt/pharmap/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8761/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    networks: [pharmap-net]
+
+  eureka-2:
+    build: ./Backend/eureka-server
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-eureka:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports: ["8762:8762"]
+    environment:
+      SPRING_PROFILES_ACTIVE: eureka2
+      EUREKA_INSTANCE_HOSTNAME: eureka-2
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-1:8761/eureka/
+      JAVA_TOOL_OPTIONS: -XX:InitialRAMPercentage=10 -XX:MaxRAMPercentage=65
+    volumes: [eureka-2-data:/opt/pharmap/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8762/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    networks: [pharmap-net]
+
+  config-server:
+    build: ./Backend/config-server
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-config-server:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      eureka-1: { condition: service_healthy }
+      eureka-2: { condition: service_healthy }
+    environment:
+      EUREKA_URL: http://eureka-1:8761/eureka,http://eureka-2:8762/eureka
+      JAVA_TOOL_OPTIONS: -XX:InitialRAMPercentage=10 -XX:MaxRAMPercentage=65
+    volumes: [config-server-data:/opt/pharmap/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8888/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    networks: [pharmap-net]
+
+  pharmacy-service:
+    build: ./Backend/pharmacy-service
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-pharmacy-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      <<: *platform-deps
+      mysql-pharmacy: { condition: service_healthy }
+    environment:
+      <<: *spring-env
+      SERVER_PORT: "8081"
+      DB_URL: jdbc:mysql://mysql-pharmacy:3306/pharmap_pharmacy?serverTimezone=UTC
+      DB_USER: ${DB_USER:-pharmap}
+      DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+      INSTANCE_PRIORITY: ${PHARMACY_INSTANCE_PRIORITY:-10}
+    volumes: [pharmacy-service-data:/opt/pharmap/data]
+    healthcheck: *app-healthcheck
+    networks: [pharmap-net]
+
+  drug-catalog-service:
+    build: ./Backend/drug-catalog-service
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-drug-catalog:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      <<: *platform-deps
+      mysql-drugcatalog: { condition: service_healthy }
+      pharmacy-service: { condition: service_healthy }
+      stock-service: { condition: service_healthy }
+    environment:
+      <<: *spring-env
+      SERVER_PORT: "8082"
+      DB_URL: jdbc:mysql://mysql-drugcatalog:3306/pharmap_drugcatalog?serverTimezone=UTC
+      DB_USER: ${DB_USER:-pharmap}
+      DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+      RABBITMQ_HOST: rabbitmq
+      PHARMAP_TOKEN_ENCRYPTION_KEY: ${PHARMAP_TOKEN_ENCRYPTION_KEY:?Set a private Base64 key of 32 bytes in .env}
+    volumes: [drug-catalog-service-data:/opt/pharmap/data]
+    healthcheck: *app-healthcheck
+    networks: [pharmap-net]
+
+  stock-service:
+    build: ./Backend/stock-service
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-stock-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      <<: *platform-deps
+      mysql-stock: { condition: service_healthy }
+    environment:
+      <<: *spring-env
+      SERVER_PORT: "8083"
+      DB_URL: jdbc:mysql://mysql-stock:3306/pharmap_stock?serverTimezone=UTC
+      DB_USER: ${DB_USER:-pharmap}
+      DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+    volumes: [stock-service-data:/opt/pharmap/data]
+    healthcheck: *app-healthcheck
+    networks: [pharmap-net]
+
+  prescription-service:
+    build: ./Backend/prescription-service
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-prescription-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      <<: *platform-deps
+      mysql-prescription: { condition: service_healthy }
+    environment:
+      <<: *spring-env
+      SERVER_PORT: "8084"
+      DB_URL: jdbc:mysql://mysql-prescription:3306/pharmap_prescription?serverTimezone=UTC
+      DB_USER: ${DB_USER:-pharmap}
+      DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+    volumes: [prescription-service-data:/opt/pharmap/data]
+    healthcheck: *app-healthcheck
+    networks: [pharmap-net]
+
+  reservation-service:
+    build: ./Backend/reservation-service
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-reservation-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      <<: *platform-deps
+      mysql-reservation: { condition: service_healthy }
+    environment:
+      <<: *spring-env
+      SERVER_PORT: "8085"
+      DB_URL: jdbc:mysql://mysql-reservation:3306/pharmap_reservation?serverTimezone=UTC
+      DB_USER: ${DB_USER:-pharmap}
+      DB_PASSWORD: ${DB_PASSWORD:-pharmap}
+    volumes: [reservation-service-data:/opt/pharmap/data]
+    healthcheck: *app-healthcheck
+    networks: [pharmap-net]
+
+  notification-service:
+    build: ./Backend/notification-service
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-notification-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      <<: *platform-deps
+      mongodb: { condition: service_healthy }
+    environment:
+      <<: *spring-env
+      SERVER_PORT: "8086"
+      MONGO_URI: mongodb://mongodb:27017/pharmap_notification
+      RABBITMQ_HOST: rabbitmq
+    volumes: [notification-service-data:/opt/pharmap/data]
+    healthcheck: *app-healthcheck
+    networks: [pharmap-net]
+
+  api-gateway:
+    build: ./Backend/api-gateway
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-api-gateway:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      <<: *platform-deps
+      pharmacy-service: { condition: service_healthy }
+      drug-catalog-service: { condition: service_healthy }
+      stock-service: { condition: service_healthy }
+      prescription-service: { condition: service_healthy }
+      reservation-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+    ports: ["${GATEWAY_PORT:-8088}:8080"]
+    environment:
+      <<: *spring-env
+      SERVER_PORT: "8080"
+    volumes: [api-gateway-data:/opt/pharmap/data]
+    healthcheck: *app-healthcheck
+    networks: [pharmap-net]
+
+  frontend:
+    build: ./Frontend/pharmap-web
+    image: ${DOCKERHUB_USERNAME:-local}/pharmap-frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      api-gateway: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    ports: ["4200:80"]
+    volumes: [frontend-data:/var/cache/nginx]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    networks: [pharmap-net]
+
+networks:
+  pharmap-net:
+    driver: bridge
 
 volumes:
   mysql-pharmacy-data:
@@ -106,8 +351,14 @@ volumes:
   mongodb-data:
   rabbitmq-data:
   keycloak-data:
-
-# ---------- Séance 9 : dockerisation des applications ----------
-# Ajouter ici eureka-server, config-server, api-gateway et les 6 microservices
-# (un Dockerfile par projet, EUREKA_URL / DB_URL / RABBITMQ_HOST en variables
-# d'environnement) pour tout démarrer avec une seule commande.
+  eureka-1-data:
+  eureka-2-data:
+  config-server-data:
+  pharmacy-service-data:
+  drug-catalog-service-data:
+  stock-service-data:
+  prescription-service-data:
+  reservation-service-data:
+  notification-service-data:
+  api-gateway-data:
+  frontend-data:

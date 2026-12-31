@@ -5,5 +5,7 @@ public enum NotificationType {
     RESERVATION,
     PRESCRIPTION,
     DUTY,
-    DRUG_WITHDRAWN
+    DRUG_WITHDRAWN,
+    PRICE_DROP,
+    GENERIC_AVAILABLE
 }
