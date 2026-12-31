@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
@@ -9,16 +9,12 @@ import {
 /**
  * Tous les appels passent par l'API Gateway (chemins relatifs /api/...) :
  * en développement, proxy.conf.js redirige /api vers la gateway (port 8080 ou celui de GATEWAY_URL).
- * Le front ne connaît aucun port de microservice.
+ * Le front ne connaît aucun port de microservice. Le jeton Keycloak est ajouté par tokenInterceptor :
+ * le backend y lit l'identité du patient, le front n'envoie donc jamais d'identifiant.
  */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
-
-  /** Identifiant du patient envoyé dans l'en-tête X-Patient-Id (remplacé par le token Keycloak plus tard). */
-  private patientHeaders(patientId: string) {
-    return { headers: new HttpHeaders({ 'X-Patient-Id': patientId }) };
-  }
 
   pharmacies(): Observable<Pharmacy[]> {
     return this.http.get<Pharmacy[]>('/api/pharmacies');
@@ -28,16 +24,16 @@ export class ApiService {
     return this.http.get<Drug[]>('/api/drugs');
   }
 
-  myPrescriptions(patientId: string): Observable<Prescription[]> {
-    return this.http.get<Prescription[]>('/api/prescriptions/me', this.patientHeaders(patientId));
+  myPrescriptions(): Observable<Prescription[]> {
+    return this.http.get<Prescription[]>('/api/prescriptions/me');
   }
 
-  deposit(patientId: string, body: CreatePrescriptionRequest): Observable<Prescription> {
-    return this.http.post<Prescription>('/api/prescriptions', body, this.patientHeaders(patientId));
+  deposit(body: CreatePrescriptionRequest): Observable<Prescription> {
+    return this.http.post<Prescription>('/api/prescriptions', body);
   }
 
-  withdraw(patientId: string, id: number): Observable<void> {
-    return this.http.delete<void>(`/api/prescriptions/${id}`, this.patientHeaders(patientId));
+  withdraw(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/prescriptions/${id}`);
   }
 
   received(pharmacyId: number, status?: PrescriptionStatus | ''): Observable<Prescription[]> {
@@ -53,16 +49,16 @@ export class ApiService {
     return this.http.patch<Prescription>(`/api/prescriptions/${id}/reject`, { reason });
   }
 
-  quote(patientId: string, id: number): Observable<Quote> {
-    return this.http.get<Quote>(`/api/prescriptions/${id}/quote`, this.patientHeaders(patientId));
+  quote(id: number): Observable<Quote> {
+    return this.http.get<Quote>(`/api/prescriptions/${id}/quote`);
   }
 
-  generics(patientId: string, id: number): Observable<GenericsReport> {
-    return this.http.get<GenericsReport>(`/api/prescriptions/${id}/generics`, this.patientHeaders(patientId));
+  generics(id: number): Observable<GenericsReport> {
+    return this.http.get<GenericsReport>(`/api/prescriptions/${id}/generics`);
   }
 
-  availability(patientId: string, id: number): Observable<Availability> {
-    return this.http.get<Availability>(`/api/prescriptions/${id}/availability`, this.patientHeaders(patientId));
+  availability(id: number): Observable<Availability> {
+    return this.http.get<Availability>(`/api/prescriptions/${id}/availability`);
   }
 }
 
@@ -71,7 +67,10 @@ export function errorMessage(err: unknown): string {
   if (err instanceof HttpErrorResponse) {
     const body = err.error as { message?: string; details?: Record<string, unknown> } | null;
     if (err.status === 0) {
-      return 'Gateway injoignable : lancez 1-DEMARRER.bat puis réessayez.';
+      return 'Gateway injoignable : lancez l\'application (docker compose up) puis réessayez.';
+    }
+    if (err.status === 401) {
+      return '401 : connectez-vous pour continuer.';
     }
     const details = body?.details ? ' ' + Object.values(body.details).join(' ; ') : '';
     return `${err.status} : ${body?.message ?? err.statusText}${details}`;

@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService, errorMessage } from '../api.service';
+import { Auth } from '../auth/auth';
 import { Pharmacy, Prescription, PrescriptionStatus, STATUS_LABELS } from '../models';
 import { StatusBadge } from '../status-badge';
 
@@ -10,9 +11,12 @@ import { StatusBadge } from '../status-badge';
   imports: [FormsModule, DatePipe, StatusBadge],
   template: `
     <h1>Espace pharmacien</h1>
+    @if (!allowed) {
+      <div class="alert alert-ko">Cet espace est réservé aux comptes PHARMACIST et ADMIN.</div>
+    } @else {
     <div class="toolbar">
       <label>Ma pharmacie
-        <select [(ngModel)]="pharmacyId" (change)="refresh()">
+        <select [(ngModel)]="pharmacyId" (change)="refresh()" [disabled]="!auth.isAdmin()">
           @for (p of pharmacies(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
         </select>
       </label>
@@ -54,7 +58,8 @@ import { StatusBadge } from '../status-badge';
       } @empty {
         <tr><td colspan="7" class="muted">Aucune ordonnance.</td></tr>
       }
-    </table>`,
+    </table>
+    }`,
 })
 export class PharmacistPage implements OnInit {
   private readonly api = inject(ApiService);
@@ -64,11 +69,17 @@ export class PharmacistPage implements OnInit {
   readonly message = signal<{ ok: boolean; text: string } | null>(null);
   readonly statuses: PrescriptionStatus[] = ['PENDING', 'VALIDATED', 'REJECTED', 'USED', 'EXPIRED'];
   readonly labels = STATUS_LABELS;
-  pharmacyId = 1;
+  protected readonly auth = inject(Auth);
+  protected readonly allowed = this.auth.isAdmin() || this.auth.hasRole('PHARMACIST');
+  /** Un pharmacien ne voit que sa pharmacie (claim pharmacyId du jeton) ; un administrateur choisit. */
+  pharmacyId = this.auth.user()?.pharmacyId ?? 1;
   status: PrescriptionStatus | '' = '';
   reasons: Record<number, string> = {};
 
   ngOnInit(): void {
+    if (!this.allowed) {
+      return;
+    }
     this.api.pharmacies().subscribe({ next: p => this.pharmacies.set(p), error: e => this.fail(e) });
     this.refresh();
   }

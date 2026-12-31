@@ -15,12 +15,12 @@ describe('ApiService', () => {
 
   afterEach(() => http.verify());
 
-  it('sends the patient id header to the gateway when depositing', () => {
-    api.deposit('patient-dhia', { pharmacyId: 1, doctorName: 'Dr X', issueDate: '2026-12-08', expiryDate: '2027-01-08',
+  it('never sends a patient id: the backend reads it from the token', () => {
+    api.deposit({ pharmacyId: 1, doctorName: 'Dr X', issueDate: '2026-12-08', expiryDate: '2027-01-08',
       lines: [{ drugId: 1, quantity: 2, posology: '' }] }).subscribe();
     const req = http.expectOne('/api/prescriptions');
     expect(req.request.method).toBe('POST');
-    expect(req.request.headers.get('X-Patient-Id')).toBe('patient-dhia');
+    expect(req.request.headers.has('X-Patient-Id')).toBe(false);
     req.flush({ id: 1 });
   });
 
@@ -41,5 +41,6 @@ describe('ApiService', () => {
     const conflict = new HttpErrorResponse({ status: 409, error: { message: 'Médicament retiré' } });
     expect(errorMessage(conflict)).toBe('409 : Médicament retiré');
     expect(errorMessage(new HttpErrorResponse({ status: 0 }))).toContain('Gateway injoignable');
+    expect(errorMessage(new HttpErrorResponse({ status: 401 }))).toContain('connectez-vous');
   });
 });

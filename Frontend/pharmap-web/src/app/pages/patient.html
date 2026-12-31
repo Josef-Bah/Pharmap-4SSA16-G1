@@ -1,9 +1,10 @@
 <h1>Espace patient</h1>
 
+@if (!auth.hasRole('PATIENT')) {
+<div class="alert alert-ko">Cet espace est réservé aux comptes PATIENT.</div>
+} @else {
 <div class="toolbar">
-  <label>Patient (X-Patient-Id)
-    <input [(ngModel)]="patientId" (change)="refresh()" />
-  </label>
+  <span>Connecté : <strong>{{ auth.user()?.name }}</strong></span>
   <button class="btn btn-outline" (click)="refresh()">Actualiser</button>
 </div>
 
@@ -109,7 +110,8 @@
         }
       </article>
     } @empty {
-      <p class="muted">Aucune ordonnance pour {{ patientId }}.</p>
+      <p class="muted">Aucune ordonnance.</p>
     }
   </section>
 </div>
+}

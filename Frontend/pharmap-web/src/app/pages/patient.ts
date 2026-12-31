@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService, errorMessage } from '../api.service';
+import { Auth } from '../auth/auth';
 import { Availability, Drug, GenericsReport, LineRequest, Pharmacy, Prescription, Quote } from '../models';
 import { StatusBadge } from '../status-badge';
 
@@ -15,7 +16,8 @@ type Panel = { id: number; kind: 'quote' | 'generics' | 'availability' };
 export class PatientPage implements OnInit {
   private readonly api = inject(ApiService);
 
-  patientId = 'patient-dhia';
+  protected readonly auth = inject(Auth);
+
   readonly pharmacies = signal<Pharmacy[]>([]);
   readonly drugs = signal<Drug[]>([]);
   readonly prescriptions = signal<Prescription[]>([]);
@@ -36,13 +38,16 @@ export class PatientPage implements OnInit {
   readonly availability = signal<Availability | null>(null);
 
   ngOnInit(): void {
+    if (!this.auth.hasRole('PATIENT')) {
+      return;
+    }
     this.api.pharmacies().subscribe({ next: p => this.pharmacies.set(p), error: e => this.fail(e) });
     this.api.drugs().subscribe({ next: d => this.drugs.set(d), error: e => this.fail(e) });
     this.refresh();
   }
 
   refresh(): void {
-    this.api.myPrescriptions(this.patientId).subscribe({
+    this.api.myPrescriptions().subscribe({
       next: list => this.prescriptions.set([...list].sort((a, b) => b.id - a.id)),
       error: e => this.fail(e),
     });
@@ -62,7 +67,7 @@ export class PatientPage implements OnInit {
       return;
     }
     this.loading.set(true);
-    this.api.deposit(this.patientId, {
+    this.api.deposit({
       pharmacyId: this.pharmacyId, doctorName: this.doctorName,
       issueDate: this.issueDate, expiryDate: this.expiryDate, lines: this.lines,
     }).subscribe({
@@ -76,7 +81,7 @@ export class PatientPage implements OnInit {
   }
 
   withdraw(p: Prescription): void {
-    this.api.withdraw(this.patientId, p.id).subscribe({
+    this.api.withdraw(p.id).subscribe({
       next: () => { this.message.set({ ok: true, text: `Ordonnance n°${p.id} retirée.` }); this.refresh(); },
       error: e => this.fail(e),
     });
@@ -86,9 +91,9 @@ export class PatientPage implements OnInit {
     this.panel.set({ id, kind });
     this.quote.set(null); this.generics.set(null); this.availability.set(null);
     const done = { error: (e: unknown) => this.fail(e) };
-    if (kind === 'quote') this.api.quote(this.patientId, id).subscribe({ next: q => this.quote.set(q), ...done });
-    if (kind === 'generics') this.api.generics(this.patientId, id).subscribe({ next: g => this.generics.set(g), ...done });
-    if (kind === 'availability') this.api.availability(this.patientId, id).subscribe({ next: a => this.availability.set(a), ...done });
+    if (kind === 'quote') this.api.quote(id).subscribe({ next: q => this.quote.set(q), ...done });
+    if (kind === 'generics') this.api.generics(id).subscribe({ next: g => this.generics.set(g), ...done });
+    if (kind === 'availability') this.api.availability(id).subscribe({ next: a => this.availability.set(a), ...done });
   }
 
   pharmacyName(id: number): string {

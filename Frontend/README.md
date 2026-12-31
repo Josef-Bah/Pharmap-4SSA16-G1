@@ -12,10 +12,10 @@ branchés sur prescription-service à travers la gateway.
 | Espace pharmacien | `/pharmacien` | `GET /api/prescriptions/pharmacy/{id}?status=`, `PATCH /{id}/validate`, `PATCH /{id}/reject` |
 
 En développement, `proxy.conf.js` envoie `/api/**` à la gateway (`GATEWAY_URL`, par défaut `http://localhost:8080`) :
-le front ne connaît aucun port de microservice. Le patient est identifié par l'en-tête `X-Patient-Id`
-en attendant Keycloak.
+le front ne connaît aucun port de microservice. L'utilisateur se connecte sur la page Keycloak ; son jeton
+est joint à chaque appel `/api` (`auth/auth.http.ts`) et le backend y lit son identité.
 
-Tests : `npm test` (6 tests : composant racine, service API : en-tête patient, filtres, rejet, messages d'erreur).
+Tests : `npm test` (9 tests : composant racine, service API, jeton envoyé à la Gateway seulement, rôles).
 
 ## Lancer
 
