@@ -54,6 +54,7 @@ Documentation/
   Diagrams/         architecture, cas d'utilisation, données, séquences (Mermaid + SVG)
   0X-*.md           dossier de conception
 equipe/             correctifs des services de l'équipe et vérification de bout en bout
+monitoring/         Prometheus et tableau de bord Grafana
 docker-compose.yml  toute l'application
 ```
 

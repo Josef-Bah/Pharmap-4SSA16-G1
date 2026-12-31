@@ -1,0 +1,17 @@
+# Prometheus interroge chaque cible toutes les 5 secondes
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: pharmacy-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["pharmacy-service-1:8081", "pharmacy-service-2:8081"]
+  - job_name: notification-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["notification-service:8086"]
+  - job_name: rabbitmq
+    metrics_path: /metrics/per-object   # une valeur par file
+    static_configs:
+      - targets: ["rabbitmq:15692"]

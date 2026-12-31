@@ -137,13 +137,33 @@ docker compose build eureka-server-1 config-server pharmacy-service-1 notificati
 docker compose push eureka-server-1 config-server pharmacy-service-1 notification-service api-gateway frontend
 ```
 
+## Surveiller avec Prometheus et Grafana
+
+En option, pour ne pas alourdir le lancement normal :
+
+```powershell
+docker compose --profile monitoring up -d
+```
+
+| Adresse | Rôle |
+|---|---|
+| http://localhost:3000 | Grafana, tableau de bord Pharmap ouvert sans connexion |
+| http://localhost:9090/targets | Prometheus : services surveillés |
+
+Prometheus lit toutes les cinq secondes `/actuator/prometheus` des deux `pharmacy-service` et de `notification-service`, ainsi que
+RabbitMQ. Grafana affiche les services en marche, le trafic par instance, le temps de réponse, les refus (401, 403…), les messages
+en attente et la mémoire. Tout est décrit dans `monitoring/` : rien à configurer à la main.
+
+La Gateway n'est pas surveillée : son port est public, ses métriques le seraient aussi. Pour surveiller un autre service : ajouter
+`micrometer-registry-prometheus`, exposer `prometheus` dans `management.endpoints`, puis l'ajouter à `monitoring/prometheus.yml`.
+
 ## Tester sur KillerCoda
 
 Dans *Playgrounds > Ubuntu*, tester d'abord une image seule, comme dans l'énoncé :
 
 ```bash
-docker pull manel799/pharmap-eureka-server:1.3.0
-docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.3.0
+docker pull manel799/pharmap-eureka-server:1.4.0
+docker run -d --name eureka -p 8761:8761 -e SERVER_PORT=8761 manel799/pharmap-eureka-server:1.4.0
 ```
 
 Puis `pharmacy-service` et tout ce dont il dépend, front compris (environ 4 Go de mémoire) :
